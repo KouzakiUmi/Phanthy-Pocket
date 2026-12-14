@@ -1,0 +1,40 @@
+name: pocket_cli
+description: Local user interface for a PCL-managed coding workspace.
+publish_to: none
+version: 0.1.12+13
+environment:
+  sdk: '>=3.12.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  gpt_markdown: 1.4.0
+  val_highlight: 0.1.1
+  val_highlight_flutter: 0.1.1
+  xterm: 4.0.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true
+  assets:
+    - brand.png
+    - font-licenses/
+  fonts:
+    - family: Maple
+      fonts:
+        - asset: fonts/MapleMono-NF-CN-Regular.ttf
+    - family: Hei
+      fonts:
+        - asset: fonts/LXGWNeoXiHei.ttf
+    - family: Wen
+      fonts:
+        - asset: fonts/LXGWWenKai-Regular.ttf
+    - family: Noto
+      fonts:
+        - asset: fonts/NotoSansSC-VF.ttf
+    - family: IPA
+      fonts:
+        - asset: fonts/ipaexg.ttf
+

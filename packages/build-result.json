@@ -1,0 +1,16 @@
+{
+  "packages": 17,
+  "files": 337,
+  "symlinks": {
+    "node_modules/.bin/pcl": "../phanthy-code-launcher/dist/cli.js"
+  },
+  "cli_sha512": "034a7ea7acc04d97d4d3006292c4f22f648361f325d99852e5b45d1ac8310760d35768104b9b4b47b24ea5ffe4dbf4498cf22e3de7f791a605b60ca94b5c3419",
+  "agents_sha256": "729d47400c091010afae4e36e9e51fc4e3f1ee12255da3e15dcd043b581fc30e",
+  "agents_bytes": 453673,
+  "agents_sha512": "8e268cb03fb1d62f5e1bc9877106be02552af238d795fe4087d2091bf78fa9c0dc01a9fcdadac528fa68afb202329e8edb63673fd120f18ac9766f93ff42b3e2",
+  "isolated_cli": {
+    "--version": "0.4.4",
+    "--help": "Usage: pcl [login|logout|status|account|models|update|claude|codex|opencode|phanthy-codeo|telemetry status]\nAgent arguments: pcl <agent> [native arguments...]\nVersion: pcl --version | pcl -v",
+    "status": "登录状态: 未登录\nclaude: 未安装\ncodex: 未安装\nopencode: 未安装\nphanthy-codeo: 未安装"
+  }
+}

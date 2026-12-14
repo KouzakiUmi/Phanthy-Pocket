@@ -1,0 +1,10 @@
+* text=auto eol=lf
+# Embedded scripts and notices are byte-compared with the published APK.
+*.cjs -text
+*.js -text
+*.sh -text
+*.txt -text
+*.bat text eol=crlf
+*.jar binary
+*.ttf binary
+*.png binary

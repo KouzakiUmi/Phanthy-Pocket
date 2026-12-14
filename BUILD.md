@@ -1,0 +1,74 @@
+# 构建 Phanthy Pocket 0.1.12
+
+## 准备环境
+
+以下步骤用 Windows PowerShell，在仓库根目录执行。验证环境为 Python 3.12、Node.js 24、JDK 17、Android SDK 36、Build Tools 36.0.0、NDK 28.2.13676358 和 Flutter 3.47.7。目标架构为 ARM64。
+
+配置 `ANDROID_HOME`、`FLUTTER_ROOT`、`JAVA_HOME`，并把 `java`、`javac`、`keytool`、`flutter`、`dart` 和 `node` 加入 PATH。脚本也支持 `ANDROID_SDK_ROOT`。可用 `DSH_ANDROID_LOCAL_REPO` 指向自己的本地 Maven 缓存。镜像配置见 `mobile/android`。
+
+## 恢复运行层
+
+仓库包含移动端源码、字体、测试、归档制作脚本和依赖锁文件。普通构建从已发布的同版本 APK 恢复固定的 Linux 镜像、原生运行库和随附声明。提取脚本先按 [tested-apk.sha256](tested-apk.sha256) 核对完整文件，不读取手机或账号，也不采用 APK 中已编译的 Flutter 代码。
+
+```powershell
+$apk = Join-Path $env:TEMP 'Phanthy-Pocket-0.1.12-arm64.apk'
+$url = 'https://github.com/KouzakiUmi/Phanthy-Pocket/releases/download/v0.1.12/Phanthy-Pocket-0.1.12-arm64.apk'
+Invoke-WebRequest -Uri $url -OutFile $apk
+python -B from_apk.py $apk
+if ($LASTEXITCODE) { throw 'APK verification failed' }
+python -B runtime/verify_runtime.py
+```
+
+已有通过校验的原版安装包时，可把 `$apk` 指向本地文件并跳过下载。基础运行层与 0.1.11 相同。
+
+## 构建和测试
+
+```powershell
+node --test tests/pty.test.cjs tests/supervisor.test.cjs tests/variants.test.cjs tests/conversation.test.cjs
+javac -encoding UTF-8 -d build/notice-tests app/TaskNotice.java tests/TaskNoticesTest.java
+java -cp build/notice-tests io.github.kouzakiumi.pcldesk.TaskNoticesTest
+Set-Location mobile
+flutter pub get
+dart analyze lib test
+flutter test --no-pub
+Set-Location ..
+python -B build_mobile.py --online
+python -B tests/verify_apk.py
+```
+
+已有完整 Flutter、Gradle 和 Maven 缓存时可把 `flutter pub get` 改为 `flutter pub get --offline`，并从构建命令中去掉 `--online`。若只需要运行 Flutter 和 Node 的模拟测试，可以跳过 APK 下载、运行层检查与打包。
+
+签名目录默认位于仓库上一级的 `local-signing`，也可以用 `POCKET_SIGNING_DIR` 指向仓库外的独立目录。首次构建会生成个人测试密钥及密码文件，务必妥善保管。自签名构建通常不能覆盖此仓库发布的原签名版本。请在独立设备或测试用户中验证，以免卸载导致数据丢失。
+
+最终签名文件在 build/ 下。mobile/build 里的 Gradle APK 是中间文件，尚未加入 Linux、PCL 和 Codeo。build.py 为构建辅助库。以下命令在 mobile 目录下运行，可重新生成本版示例预览。
+
+```powershell
+flutter test --no-pub --dart-define=PREVIEWS=true --update-goldens test/pocket_test.dart test/ui014_test.dart test/settings_workspace_test.dart test/session_navigation_test.dart test/project_views_test.dart test/agent_chat_test.dart test/tool_runs_test.dart test/workspace18_test.dart test/session_panel19_test.dart test/rich_message19_test.dart test/usage19_test.dart test/navigation19_test.dart test/cli_controls10_test.dart test/codeo_slash10_test.dart test/selection11_test.dart test/cli_restore11_test.dart test/cli_startup12_test.dart
+```
+
+packages 和 codeo 内附对应 npm 锁文件及可选的归档生成工具。若需重新制作基础运行层，`runtime/prepare_runtime.py --source <目录>` 需要与脚本中 SHA-256 一致的 base、engine、原生库和 Ubuntu 软件包等外部输入。常规复建使用 from_apk.py 即可。测试使用回环和模拟数据，不需要手机或真实账号。
+
+
+
+## 移动对话的离线验证
+
+`tests/conversation.test.cjs` 和 `tests/pty.test.cjs` 使用模拟进程检查原版 PCL 参数、初始化、切换模型、命令、技能、历史、插话和停止。Flutter 测试使用平台通道及本机服务的测试数据。生成预览时不需要启动手机或配置账号。切勿将预览画面当成真实服务器响应。
+
+`cli/conversation.cjs` 和 `cli/pty.cjs` 是应用自有的输入输出适配代码。前者使用原生程序的标准输入与输出，后者只在选择终端时启用。它们随 APK 打包，不会替换 PCL 或写入项目配置。升级后请检查 APK 的签名、版本、架构、官方归档及自有适配文件，确认没有包含个人密钥。
+
+## 验证前后台切换、网页交接和旧环境更新
+
+在仓库根目录下执行以下命令。Java 检查需要 JDK 17、Android 36 的 android.jar 以及 org.json 的独立 JAR。先设置 `ORG_JSON_JAR` 指向本机 org.json 文件。升级测试可选，需要另备 0.1.10 旧版 APK 放在仓库上一级。0.1.10 与本版本的 Codeo 层不同，适合模拟升级。测试使用两个 APK 的运行层标记和电脑临时目录中的模拟文件。
+
+```powershell
+$cp = "$env:ORG_JSON_JAR;$env:ANDROID_HOME/platforms/android-36/android.jar"
+javac -encoding UTF-8 -cp $cp -d build/test-checks app/LocalPage.java app/WebChoice.java app/OfficialAssets.java tests/LocalPageTest.java runtime/Guest.java tests/GuestCodeoTest.java
+java -cp "build/test-checks;$cp" io.github.kouzakiumi.pcldesk.LocalPageTest build/Phanthy-Pocket-0.1.12-arm64.apk
+java -cp "build/test-checks;$cp" io.github.kouzakiumi.pcldesk.GuestCodeoTest ../Phanthy-Pocket-0.1.10-arm64.apk build/Phanthy-Pocket-0.1.12-arm64.apk
+```
+
+原版网页测试需要本机 Chrome 与 playwright-core。可设置 `CHROME` 和 `PLAYWRIGHT_CORE` 分别指向可执行文件与模块目录。测试从签名 APK 提取 952 份网页文件，在桌面 Chrome 中拦截页面请求并使用模拟数据。包括中文路径、默认档位、已有会话、新草稿、网页选择回传和错误来源拒绝。此测试不启动账号或模型，也不覆盖 Android WebView 的实际生命周期。
+
+```powershell
+python -B tests/verify_web.py build/Phanthy-Pocket-0.1.12-arm64.apk
+```

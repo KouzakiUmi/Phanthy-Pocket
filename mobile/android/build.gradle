@@ -1,0 +1,22 @@
+allprojects {
+    repositories {
+        if (System.getenv('DSH_MAVEN_MIRRORS') != '0') {
+            maven { url = uri('https://maven.aliyun.com/repository/google') }
+            maven { url = uri('https://maven.aliyun.com/repository/central') }
+        }
+        google()
+        mavenCentral()
+    }
+}
+
+// Flutter collects the Android output in mobile/build.
+rootProject.layout.buildDirectory.set(rootProject.layout.projectDirectory.dir('../build'))
+subprojects { subproject ->
+    subproject.layout.buildDirectory.set(rootProject.layout.buildDirectory.dir(subproject.name))
+}
+subprojects { subproject ->
+    subproject.evaluationDependsOn(':app')
+}
+tasks.register('clean', Delete) {
+    delete(rootProject.layout.buildDirectory)
+}

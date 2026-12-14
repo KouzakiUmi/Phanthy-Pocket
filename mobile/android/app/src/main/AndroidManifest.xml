@@ -1,0 +1,26 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <application android:theme="@style/Pocket" android:icon="@drawable/pocket" android:label="Phanthy Pocket"
+        android:allowBackup="false" android:extractNativeLibs="true" android:networkSecurityConfig="@xml/network">
+        <activity android:name=".Desk" android:launchMode="singleTop" android:exported="true"
+            android:windowSoftInputMode="adjustResize" android:configChanges="keyboardHidden|keyboard|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|fontScale|density">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <activity android:name=".Space" android:exported="false" android:theme="@style/Pocket"
+            android:hardwareAccelerated="true" android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|keyboard|keyboardHidden|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode">
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+        </activity>
+        <meta-data android:name="flutterEmbedding" android:value="2" />
+        <meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false" />
+        <service android:name=".CliForeground" android:exported="false" android:stopWithTask="true" />
+        <service android:name=".Host" android:exported="false" />
+    </application>
+</manifest>

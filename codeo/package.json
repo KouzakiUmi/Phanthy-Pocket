@@ -1,0 +1,13 @@
+{
+  "name": "android-pcl-codeo-runtime",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@phanthy/phanthy-codeo": "0.2.21",
+    "@oven/bun-linux-aarch64": "1.3.14",
+    "@ff-labs/fff-bin-linux-arm64-gnu": "0.9.4",
+    "@lydell/node-pty-linux-arm64": "1.2.0-beta.12",
+    "@opentui/core-linux-arm64": "0.4.5",
+    "@parcel/watcher-linux-arm64-glibc": "2.5.1"
+  }
+}

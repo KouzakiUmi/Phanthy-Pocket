@@ -1,0 +1,71 @@
+{
+  "size": 73042042,
+  "uncompressed": 233036997,
+  "sha512": "7ddbe7f0e89f6ca779caa8ceebd0db56a747c17fb1c727d9f48ac3b9c391fe21141c7df7225c5f54c51a5f8a0d824f453e60611130ab20899aca102a191efac7",
+  "files": 1713,
+  "packages": 31,
+  "links": {
+    "node_modules/.bin/bun": "../@oven/bun-linux-aarch64/bin/bun",
+    "node_modules/.bin/phanthy-codeo": "../@phanthy/phanthy-codeo/bin/phanthy-codeo"
+  },
+  "elf": {
+    "node_modules/@ff-labs/fff-bin-linux-arm64-gnu/libfff_c.so": {
+      "needed": [
+        "libm.so.6",
+        "libc.so.6",
+        "libpthread.so.0",
+        "libdl.so.2"
+      ]
+    },
+    "node_modules/@lydell/node-pty-linux-arm64/prebuilds/linux-arm64/pty.node": {
+      "needed": [
+        "libutil.so.1",
+        "libstdc++.so.6",
+        "libgcc_s.so.1",
+        "libpthread.so.0",
+        "libc.so.6",
+        "ld-linux-aarch64.so.1"
+      ]
+    },
+    "node_modules/@opentui/core-linux-arm64/libopentui.so": {
+      "needed": [
+        "libm.so.6",
+        "libpthread.so.0",
+        "libc.so.6",
+        "libdl.so.2"
+      ]
+    },
+    "node_modules/@oven/bun-linux-aarch64/bin/bun": {
+      "interpreter": "/lib/ld-linux-aarch64.so.1",
+      "needed": [
+        "libc.so.6",
+        "ld-linux-aarch64.so.1",
+        "libpthread.so.0",
+        "libdl.so.2",
+        "libm.so.6"
+      ]
+    },
+    "node_modules/@parcel/watcher-linux-arm64-glibc/watcher.node": {
+      "needed": [
+        "libstdc++.so.6",
+        "libm.so.6",
+        "libgcc_s.so.1",
+        "libpthread.so.0",
+        "libc.so.6"
+      ]
+    },
+    "node_modules/bun-pty/rust-pty/target/release/librust_pty_arm64.so": {
+      "needed": [
+        "libpthread.so.0",
+        "libc.so.6",
+        "libdl.so.2",
+        "libutil.so.1"
+      ]
+    }
+  },
+  "executables_sha512": {
+    "node_modules/@oven/bun-linux-aarch64/bin/bun": "dd629415489d7e7f8b23a08158346ca4205149a8f8e3e7f6033e971f70b515e46268e8b532b18cd2641b8ff1306342c1f24efa08eedbaadcb477813c4a04e446",
+    "node_modules/@phanthy/phanthy-codeo/bin/phanthy-codeo": "52e9833030cc3e4b18e22f615884b3aced6bfc97607f0695cf339b71eb21688ec7407aadb7435f9fd2da41f070cae1db32cd8e867e846a14235b9339e86a08d2",
+    "node_modules/@phanthy/phanthy-codeo/dist/cli.js": "d0c04ac04cf34d6aa60dfe850514298a69e78334a304f46dfa83f940689b16e5fd359753c01d2c72e332b23a541c5ed1dbaf3f1c219dd594db4e04695b16478e"
+  }
+}

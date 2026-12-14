@@ -1,0 +1,9 @@
+{
+  "name": "android-pcl-runtime",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Original Phanthy Code Launcher and dependencies",
+  "dependencies": {
+    "phanthy-code-launcher": "0.4.4"
+  }
+}
