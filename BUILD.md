@@ -6,20 +6,25 @@
 
 配置 `ANDROID_HOME`、`FLUTTER_ROOT`、`JAVA_HOME`，并把 `java`、`javac`、`keytool`、`flutter`、`dart` 和 `node` 加入 PATH。脚本也支持 `ANDROID_SDK_ROOT`。可用 `DSH_ANDROID_LOCAL_REPO` 指向自己的本地 Maven 缓存。镜像配置见 `mobile/android`。
 
-## 恢复运行层
+## 公开版构建
 
-仓库包含移动端源码、字体、测试、归档制作脚本和依赖锁文件。普通构建从已发布的同版本 APK 恢复固定的 Linux 镜像、原生运行库和随附声明。提取脚本先按 [tested-apk.sha256](tested-apk.sha256) 核对完整文件，不读取手机或账号，也不采用 APK 中已编译的 Flutter 代码。
+在 [Android release](.github/workflows/release.yml) 工作流中选择 main 并手动触发。工作流从锁定的上游文件生成 Linux、PCL 和 Codeo 三个运行层，在 Ubuntu 上构建应用并运行测试。签名和校验通过后，工作流按本次提交发布 APK、配套脚本、来源说明和 SHA-256 清单。每个版本号只发布一次。
+
+维护者须在 GitHub Actions Secrets 中配置 `POCKET_CI_KEYSTORE`（别名 pocket 的 PKCS12 文件的 Base64 值）和 `POCKET_CI_PASSWORD`（口令）。工作流用 `CERT` 固定公开版证书指纹。请勿把密钥、密码或 Base64 内容提交到仓库。自行构建使用自己的签名。
+
+## 从上游准备运行层
+
+以下命令从空目录开始准备 stage，无需已有的 Pocket APK。需要 curl，Linux 上还需要 dpkg-deb，Windows 使用系统自带的 bsdtar。
 
 ```powershell
-$apk = Join-Path $env:TEMP 'Phanthy-Pocket-0.1.12-arm64.apk'
-$url = 'https://github.com/KouzakiUmi/Phanthy-Pocket/releases/download/v0.1.12/Phanthy-Pocket-0.1.12-arm64.apk'
-Invoke-WebRequest -Uri $url -OutFile $apk
-python -B from_apk.py $apk
-if ($LASTEXITCODE) { throw 'APK verification failed' }
+python -B runtime/public_runtime.py
+python -B packages/build.py
+python -B codeo/build.py
 python -B runtime/verify_runtime.py
+python -B ci/share.py
 ```
 
-已有通过校验的原版安装包时，可把 `$apk` 指向本地文件并跳过下载。基础运行层与 0.1.11 相同。
+基础系统和 PRoot 原生库取自 [DSH Go v1.8.2](https://github.com/ccch1mneyyy/dsh-Go/releases/tag/v1.8.2)。准备脚本校验原包和内部镜像，移除 DSH 的应用层及原有 Node，加入 Node.js 官方 Linux ARM64 24.24.0 与 Ubuntu libatomic。PCL 和 Codeo 由 npm 锁文件校验。共享安装使用 build 目录生成的脚本。
 
 ## 构建和测试
 
@@ -36,7 +41,7 @@ python -B build_mobile.py --online
 python -B tests/verify_apk.py
 ```
 
-已有完整 Flutter、Gradle 和 Maven 缓存时可把 `flutter pub get` 改为 `flutter pub get --offline`，并从构建命令中去掉 `--online`。若只需要运行 Flutter 和 Node 的模拟测试，可以跳过 APK 下载、运行层检查与打包。
+已有完整 Flutter、Gradle 和 Maven 缓存时可把 `flutter pub get` 改为 `flutter pub get --offline`，并从构建命令中去掉 `--online`。若只需要运行 Flutter 和 Node 的模拟测试，可以跳过运行层准备、检查与打包。
 
 签名目录默认位于仓库上一级的 `local-signing`，也可以用 `POCKET_SIGNING_DIR` 指向仓库外的独立目录。首次构建会生成个人测试密钥及密码文件，务必妥善保管。自签名构建通常不能覆盖此仓库发布的原签名版本。请在独立设备或测试用户中验证，以免卸载导致数据丢失。
 
@@ -46,7 +51,6 @@ python -B tests/verify_apk.py
 flutter test --no-pub --dart-define=PREVIEWS=true --update-goldens test/pocket_test.dart test/ui014_test.dart test/settings_workspace_test.dart test/session_navigation_test.dart test/project_views_test.dart test/agent_chat_test.dart test/tool_runs_test.dart test/workspace18_test.dart test/session_panel19_test.dart test/rich_message19_test.dart test/usage19_test.dart test/navigation19_test.dart test/cli_controls10_test.dart test/codeo_slash10_test.dart test/selection11_test.dart test/cli_restore11_test.dart test/cli_startup12_test.dart
 ```
 
-packages 和 codeo 内附对应 npm 锁文件及可选的归档生成工具。若需重新制作基础运行层，`runtime/prepare_runtime.py --source <目录>` 需要与脚本中 SHA-256 一致的 base、engine、原生库和 Ubuntu 软件包等外部输入。常规复建使用 from_apk.py 即可。测试使用回环和模拟数据，不需要手机或真实账号。
 
 
 

@@ -14,7 +14,7 @@
 
 ## 第一次使用
 
-1. 在 **Android 8.0 及以上、ARM64** 设备上安装 [Release](https://github.com/KouzakiUmi/Phanthy-Pocket/releases/tag/v0.1.12) 中的 APK。安装包约 257.5 MiB，首次展开 Linux 环境还需要额外空间。升级前先保存工作并关闭运行中的工作区，再覆盖安装。
+1. 在 **Android 8.0 及以上、ARM64** 设备上安装 [Release](https://github.com/KouzakiUmi/Phanthy-Pocket/releases/tag/v0.1.12) 中的 APK。首次展开 Linux 环境需要额外空间。**公开版使用独立签名，无法覆盖此前的个人测试版。请保留原应用，先备份项目和数据。**
 2. 打开应用，选择「独立运行」和「离线检查」。应用会在自己的私有目录中展开 Ubuntu、Node.js、PCL 与 Codeo。这个模式不需要 Root、Termux 或 DSH Go。
 3. 通过 PCL 登录，选择项目目录，再启动工作区。新项目可以放在 `/root/workspace`。Claude Code 与 Codex 首次使用时会单独提示下载相应的官方 Linux ARM64 安装包。
 4. 点输入栏的模型名或键入 `/` 查看能力。对话中的命令和工具可能修改项目，发送前请核对当前目录和权限。
@@ -45,9 +45,9 @@
 ## 下载与核验
 
 - Android 包名为 `io.github.kouzakiumi.pcldesk`，版本代码为 `13`。
-- [安装包 SHA-256](tested-apk.sha256) 可与下载文件的校验值比对。
-- 签名证书 SHA-256 为 `82c7f771620c7c30c4a72d6d5735d074c932ccee0f11792c9743a29047259f76`。
-- 构建时用 `from_apk.py` 从对应的已校验安装包提取运行层。Git 仓库不存放大型 Linux 归档和个人签名材料。详见 [构建与离线测试](BUILD.md)。
+- [发布文件 SHA-256](https://github.com/KouzakiUmi/Phanthy-Pocket/releases/download/v0.1.12/SHA256SUMS.txt) 可与下载文件的校验值比对。
+- 签名证书 SHA-256 为 `04d324931dea0920ab0fe8792572db43d6842e09d109f075d5766b1cc36037a2`。
+- [GitHub Actions](https://github.com/KouzakiUmi/Phanthy-Pocket/actions/workflows/release.yml) 从公开来源获取并校验依赖，构建、测试、签名并发布 APK。Git 仓库不存放大型 Linux 归档和个人签名材料。详见 [构建与离线测试](BUILD.md)。
 
 ## 反馈与项目来源
 
@@ -56,4 +56,3 @@
 - [Flutter 界面](mobile/lib) · [Android 启动器](app) · [PRoot 运行环境](runtime) · [CLI 适配](cli) · [测试](tests)
 - [第三方组件、字体和许可说明](THIRD_PARTY.md)
 - 工作区与移动交互参考了 [DSH Go](https://github.com/ccch1mneyyy/dsh-Go) 和 [cccodroid](https://github.com/greyoak111/cccodroid)。
-

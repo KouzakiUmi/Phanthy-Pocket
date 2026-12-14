@@ -1,6 +1,6 @@
 # 共享 DSH Go 的 Ubuntu 与工作区
 
-适用于 **Phanthy Pocket 0.1.12**。本版沿用 0.1.11 的共享组件和安装目录，原有共享环境可直接继续使用。手机 App 的共享配对仅支持 Phanthy Code（Codeo）。DSH Go 提供工作区和 Linux 工具链，独立 App 负责显示和输入。前端无需 DSH Go 主机密钥、私有目录权限或 Root。宿主已装的 Claude Code 和 Codex 也可以通过同一份 PCL 在宿主终端里使用。
+适用于 **Phanthy Pocket 0.1.12**。请使用 [v0.1.12 公开版](https://github.com/KouzakiUmi/Phanthy-Pocket/releases/tag/v0.1.12) 同一页的 APK 和两个脚本。CI 根据包内实际内容生成脚本校验值。手机 App 的共享配对仅支持 Phanthy Code（Codeo）。DSH Go 提供工作区和 Linux 工具链，独立 App 负责显示和输入。前端无需 DSH Go 主机密钥、私有目录权限或 Root。宿主已装的 Claude Code 和 Codex 也可以通过同一份 PCL 在宿主终端里使用。
 
 ## 思考深度
 
@@ -15,7 +15,7 @@
 
 ## 离线准备
 
-把新版 `pcl-share.sh` 与 APK 放到 Linux 用户可读的目录。以下示例假定两者在当前目录。本版使用 Codeo 0.2.21，使用新版脚本和本版 APK 单独安装到 0.1.11 目录。若宿主仍运行旧版 Codeo 0.2.20 和协议 2，可沿用旧脚本配对，无需为了更新手机应用而重装宿主。安装过程中不会联网或下载依赖。
+把新版 `pcl-share.sh` 与 APK 放到 Linux 用户可读的目录。以下示例假定两者在当前目录。本版使用 Codeo 0.2.21，使用新版脚本和本版 APK 单独安装到 0.1.12 目录。若宿主仍运行旧版 Codeo 0.2.20 和协议 2，可沿用旧脚本配对，无需为了更新手机应用而重装宿主。安装过程中不会联网或下载依赖。
 
 ```bash
 helper="$(realpath ./pcl-share.sh)"
@@ -23,11 +23,11 @@ bash "$helper" install ./Phanthy-Pocket-0.1.12-arm64.apk
 bash "$helper" status
 ```
 
-脚本逐个校验 `assets/runtime.tar.gz`、`assets/agents.tar.gz` 和 `assets/codeo.tar.gz`。它只从运行层取出 `opt/node/bin/node` 和 `opt/node/LICENSE`，再次校验这两个文件。然后在私人目录 `$HOME/.local/share/dsh-pcl/0.1.11/` 安装工具。它不会把 APK 中的 Ubuntu 解压到 DSH Go。校验不通过时不发布新目录。
+脚本逐个校验 `assets/runtime.tar.gz`、`assets/agents.tar.gz` 和 `assets/codeo.tar.gz`。它只从运行层取出 `opt/node/bin/node` 和 `opt/node/LICENSE`，再次校验这两个文件。然后在私人目录 `$HOME/.local/share/dsh-pcl/0.1.12/` 安装工具。它不会把 APK 中的 Ubuntu 解压到 DSH Go。校验不通过时不发布新目录。
 
-若要升级原来的共享服务，请先保存任务，再在原终端按 Ctrl+C 停止服务，按以上步骤安装新版。旧版本目录保留。已装过 0.1.11 运行组件可直接执行 `status`。重新打开终端后需要再次设置 `helper`，也可直接使用脚本绝对路径。请用 `bash` 执行脚本，避免通过 `source` 修改当前终端环境。
+若要升级原来的共享服务，请先保存任务，再在原终端按 Ctrl+C 停止服务，按以上步骤安装新版。旧版本目录保留。已装过 0.1.12 运行组件可直接执行 `status`。重新打开终端后需要再次设置 `helper`，也可直接使用脚本绝对路径。请用 `bash` 执行脚本，避免通过 `source` 修改当前终端环境。
 
-状态输出应包含 `PCL 运行时  Node.js 24.24.0`，随后由官方 PCL 报告本地登录记录和程序路径。确认 `phanthy-codeo` 指向 `0.1.11/opt/pcl/codeo/node_modules/.bin/` 下的命令即可。PCL 可能同时列出其他工具是否已安装，不影响这份脚本。该检查不会验证服务端模型权限或网络。
+状态输出应包含 `PCL 运行时  Node.js 24.24.0`，随后由官方 PCL 报告本地登录记录和程序路径。确认 `phanthy-codeo` 指向 `0.1.12/opt/pcl/codeo/node_modules/.bin/` 下的命令即可。PCL 可能同时列出其他工具是否已安装，不影响这份脚本。该检查不会验证服务端模型权限或网络。
 
 ## 用户主动授权后使用
 

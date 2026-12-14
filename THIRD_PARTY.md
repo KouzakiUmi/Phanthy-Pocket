@@ -15,7 +15,7 @@ Claude Code 和 Codex 的平台二进制文件由用户选择安装后从上游�
 
 ## Linux 运行环境
 
-- [运行层版本、校验值、原生库来源及库名修改](third_party/runtime-sources.json) · [运行层准备脚本](runtime/prepare_runtime.py)
+- [公开版运行层清单](https://github.com/KouzakiUmi/Phanthy-Pocket/releases/download/v0.1.12/runtime-sources.json) · [DSH Go v1.8.2 基础系统与原生库](https://github.com/ccch1mneyyy/dsh-Go/releases/tag/v1.8.2) · [提取与验证](runtime/public_runtime.py) · [归档制作](runtime/prepare_runtime.py)
 - [Ubuntu Base 24.04](https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/) · [安装包中记录的软件包、源包及版本](third_party/ubuntu-packages.tsv) · [GCC 运行库说明](third_party/gcc-runtime-copyright.txt)
 - [Node.js 24.24.0](https://nodejs.org/dist/v24.24.0/) · [Node.js 许可](third_party/node-LICENSE.txt)
 - [Termux PRoot](https://github.com/termux/proot) · [PRoot 许可](third_party/proot-COPYING.txt) · [Termux 构建配方](https://github.com/termux/termux-packages/tree/master/packages/proot)
@@ -32,4 +32,3 @@ Flutter 与 Dart 包版本见 [pubspec.lock](mobile/pubspec.lock)，随包许可
 - [霞鹜新晰黑](mobile/font-licenses/LXGWNeoXiHei.txt)
 - [Maple Mono NF CN](mobile/font-licenses/MapleMono-NF-CN-Regular.txt)
 - [IPAex Gothic](mobile/font-licenses/ipaexg.txt)
-
