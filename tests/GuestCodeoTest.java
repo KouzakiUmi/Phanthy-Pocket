@@ -2,6 +2,7 @@ package io.github.kouzakiumi.pcldesk;
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
+import java.util.zip.ZipEntry;
 public class GuestCodeoTest {
     static void check(boolean ok){if(!ok)throw new AssertionError();}
     static void file(Path root,String name,String text)throws Exception{
@@ -12,16 +13,45 @@ public class GuestCodeoTest {
         file(root,bin+"bun",value);
         file(root,bin+"phanthy-codeo",value);
     }
+    // ZIP sizes and CRCs of the real test and public builds. No APK or user data in CI.
+    private static Guest.Image image(long runtimeSize,long runtimeCrc,long agentCrc,long codeoSize,long codeoCrc) throws Exception {
+        long[] sizes={runtimeSize,453673,codeoSize};
+        long[] crcs={runtimeCrc,agentCrc,codeoCrc};
+        ZipEntry[] assets=new ZipEntry[3];
+        for(int i=0;i<assets.length;i++){
+            assets[i]=new ZipEntry("fixture-"+i);
+            assets[i].setSize(sizes[i]);assets[i].setCrc(crcs[i]);
+        }
+        return new Guest.Image(assets);
+    }
     public static void main(String... a)throws Exception {
+        Guest.Image old=image(126990436,521491172,3630509186L,73042086,4072989405L);
+        Guest.Image personal=image(126990436,521491172,3630509186L,73042042,2707968610L);
+        Guest.Image published=image(127847776,1494404212,3630509186L,73042042,2707968610L);
+        if(a.length!=0){
+            old=new Guest.Image(a[0]);personal=new Guest.Image(a[1]);
+            if(a.length>2) published=new Guest.Image(a[2]);
+        }
+        check(old.base.equals(personal.base)&&!old.stamp.equals(personal.stamp));
+        check(!published.base.equals(personal.base));
+        verifyUpgrade(old,personal,published);
+        verifyUpgrade(old,published,published);
+    }
+
+    static void verifyUpgrade(Guest.Image before,Guest.Image after,Guest.Image published)throws Exception {
         Path staging=Files.createTempDirectory("pocket-codeo-test");
         try{
-            Guest.Image before=new Guest.Image(a[0]),after=new Guest.Image(a[1]);
-            check(before.base.equals(after.base)&&!before.stamp.equals(after.stamp));
             Path root=staging.resolve("rootfs"), next=staging.resolve("installing"),old=staging.resolve("previous-codeo"),live=root.resolve("opt/pcl/codeo");
             for(String user:new String[]{"usr/bin/env","usr/bin/bash","opt/node/bin/node","opt/node/bin/npm","opt/pcl/node_modules/.bin/pcl","opt/node/lib/libatomic.so.1","etc/ssl/certs/ca-certificates.crt","usr/bin/user-installed-tool","var/lib/dpkg/status"})file(root,user,"kept");
             file(staging,"home/workspace/demo","untouched");
             fake(root,"20");file(root,before.stamp,"");
+            Path workspace=staging.resolve("home/workspace");
             check(after.matchesTools(root.toFile()));
+            check(!Guest.ready(root.toFile(),workspace.toFile(),published));
+            check(!published.installed(root.toFile())); // different Codeo
+            Files.writeString(root.resolve(before.stamp),"unrelated");
+            check(!after.matchesTools(root.toFile()));
+            Files.writeString(root.resolve(before.stamp),"");
             Files.move(live,old);
             Guest.recoverCodeo(root.toFile(),after);
             check(Files.readString(root.resolve(bin+"bun")).equals("20"));
@@ -37,9 +67,29 @@ public class GuestCodeoTest {
             check(Files.readString(root.resolve(bin+"bun")).equals("21"));
             check(!Files.exists(root.resolve(before.stamp))&&Files.isRegularFile(root.resolve(after.stamp)));
             check(!Files.exists(old));
+            check(Guest.ready(root.toFile(),workspace.toFile(),published));
+            check(!Guest.ready(root.toFile(),staging.resolve("missing").toFile(),published));
+            // Reuse a known test environment without rewriting its marker or its packages.
+            if (!after.stamp.equals(published.stamp)) check(!Files.exists(root.resolve(published.stamp)));
+            Guest.Image differentNode=image(127847776,1494404213,3630509186L,73042042,2707968610L);
+            Guest.Image differentPcl=image(127847776,1494404212,3630509187L,73042042,2707968610L);
+            for(Guest.Image other:List.of(differentNode,differentPcl)){
+                check(!other.matchesTools(root.toFile()));
+                check(!Guest.ready(root.toFile(),workspace.toFile(),other));
+            }
+            Files.delete(root.resolve("opt/node/bin/node"));
+            check(!Guest.ready(root.toFile(),workspace.toFile(),published));
+            file(root,"opt/node/bin/node","kept");
+            Files.writeString(root.resolve(after.stamp),"not a completion marker");
+            check(!Guest.ready(root.toFile(),workspace.toFile(),published));
+            Files.writeString(root.resolve(after.stamp),"");
+            Files.createDirectories(old);file(old,"old","20");
+            Guest.recoverCodeo(root.toFile(),published);
+            check(!Files.exists(old));
+            check(Files.readString(root.resolve(bin+"bun")).equals("21"));
             check(Files.readString(staging.resolve("home/workspace/demo")).equals("untouched"));
             for(String user:new String[]{"usr/bin/user-installed-tool","var/lib/dpkg/status","opt/pcl/node_modules/.bin/pcl"})check(Files.readString(root.resolve(user)).equals("kept"));
-            System.out.println("PASS Codeo only upgrade, two interrupted swaps, rollback, apt, launcher, project, completion stamp");
+            System.out.println("PASS Codeo upgrade, recovery, rollback, apt and project retention, public compatibility: "+after.base);
         }finally{
             try(var files=Files.walk(staging)){
                 for(Path path:files.sorted(Comparator.reverseOrder()).toList()){

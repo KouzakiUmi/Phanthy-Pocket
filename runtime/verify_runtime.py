@@ -239,7 +239,9 @@ def java_test(archives, jar):
         source = base / "Check.java"
         source.write_text(CHECKER, encoding="utf-8")
         subprocess.run(["javac", "-encoding", "UTF-8", "--release", "17", "-classpath", jar, "-d", base,
-                        HERE / "Guest.java", source], check=True)
+                        HERE / "Guest.java", HERE.parent / "tests/GuestCodeoTest.java", source], check=True)
+        subprocess.run(["java", "-cp", str(base) + os.pathsep + str(jar),
+                        "io.github.kouzakiumi.pcldesk.GuestCodeoTest"], check=True)
         mock = [base / "plain.apk", base / "enhanced.apk"]
         for i, apk in enumerate(mock):
             with ZipFile(apk, "w") as test:

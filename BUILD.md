@@ -62,13 +62,15 @@ flutter test --no-pub --dart-define=PREVIEWS=true --update-goldens test/pocket_t
 
 ## 验证前后台切换、网页交接和旧环境更新
 
-在仓库根目录下执行以下命令。Java 检查需要 JDK 17、Android 36 的 android.jar 以及 org.json 的独立 JAR。先设置 `ORG_JSON_JAR` 指向本机 org.json 文件。升级测试可选，需要另备 0.1.10 旧版 APK 放在仓库上一级。0.1.10 与本版本的 Codeo 层不同，适合模拟升级。测试使用两个 APK 的运行层标记和电脑临时目录中的模拟文件。
+在仓库根目录下执行以下命令。Java 检查需要 JDK 17、Android 36 的 android.jar 以及 org.json 的独立 JAR。先设置 `ORG_JSON_JAR` 指向本机 org.json 文件。运行层升级测试由 `runtime/verify_runtime.py` 自动执行。它使用三份 APK 的 ZIP 元数据和电脑临时目录中的模拟文件。需要用真实安装包复核时，可向 `GuestCodeoTest` 依次传入 0.1.10、个人版 0.1.12、公开版 0.1.12 的路径。
+
+个人版 0.1.12 和公开版的 PCL 与 Codeo 归档相同。两版的 Node.js 24.24.0 可加载段相同，个人版的 Ubuntu 证书和 Brotli 包版本较新。当前源码允许公开版直接复用这一组已验证的旧环境，保留用户安装的软件包。Codeo 单独更新时仍使用原有的回滚机制。无法识别的环境会保留在原目录中。此检查只处理应用内的 Linux 环境，Android 的安装签名检查由系统处理。
 
 ```powershell
 $cp = "$env:ORG_JSON_JAR;$env:ANDROID_HOME/platforms/android-36/android.jar"
 javac -encoding UTF-8 -cp $cp -d build/test-checks app/LocalPage.java app/WebChoice.java app/OfficialAssets.java tests/LocalPageTest.java runtime/Guest.java tests/GuestCodeoTest.java
 java -cp "build/test-checks;$cp" io.github.kouzakiumi.pcldesk.LocalPageTest build/Phanthy-Pocket-0.1.12-arm64.apk
-java -cp "build/test-checks;$cp" io.github.kouzakiumi.pcldesk.GuestCodeoTest ../Phanthy-Pocket-0.1.10-arm64.apk build/Phanthy-Pocket-0.1.12-arm64.apk
+java -cp "build/test-checks;$cp" io.github.kouzakiumi.pcldesk.GuestCodeoTest
 ```
 
 原版网页测试需要本机 Chrome 与 playwright-core。可设置 `CHROME` 和 `PLAYWRIGHT_CORE` 分别指向可执行文件与模块目录。测试从签名 APK 提取 952 份网页文件，在桌面 Chrome 中拦截页面请求并使用模拟数据。包括中文路径、默认档位、已有会话、新草稿、网页选择回传和错误来源拒绝。此测试不启动账号或模型，也不覆盖 Android WebView 的实际生命周期。

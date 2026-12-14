@@ -140,6 +140,8 @@ public final class Host extends Service {
             } else if ("login".equals(action)) result = "PCL 已完成登录。";
             else if ("logout".equals(action)) result = "PCL 已退出登录。";
             else result = "本机服务已退出。";
+        } catch (Guest.EnvironmentIssue e) {
+            result = e.getMessage();
         } catch (Exception e) {
             result = child == null ? "无法准备独立运行环境。请检查 ARM64 支持和可用空间。"
                     : "未通过本机连接检查，已停止启动。";

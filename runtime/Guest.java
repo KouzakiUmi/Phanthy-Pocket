@@ -14,6 +14,7 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.util.*;
 import java.util.function.Consumer;
 import java.util.zip.GZIPInputStream;
+import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /** Single owner for the app's private Linux image. Call install on a worker thread. */
@@ -39,30 +40,70 @@ public final class Guest {
     // identifies the embedded archives without reading hundreds of MB at each startup.
     // The app requires its original launcher and bundled Phanthy Code runtime.
     static final class Image {
+        // Both 0.1.12 builds have the same PCL archive and identical loadable
+        // Node segments. The earlier image has newer Ubuntu CA and Brotli
+        // packages. Reuse that guest in place, including user-installed tools.
+        private static final String PUBLIC_BASE = ".pcl-guest-1-127847776-1494404212-453673-3630509186";
+        private static final String EARLIER_BASE = ".pcl-guest-1-126990436-521491172-453673-3630509186";
         final String stamp;
         final String base;
-        boolean matchesTools(File live) throws IOException {
+        private final String codeo;
+        private final String[] acceptedBases;
+
+        private static ZipEntry[] metadata(String source) throws IOException {
+            ZipEntry[] entries = new ZipEntry[ARCHIVES.length];
+            try (ZipFile apk = new ZipFile(source)) {
+                for (int i = 0; i < entries.length; i++) entries[i] = apk.getEntry("assets/" + ARCHIVES[i]);
+            }
+            return entries;
+        }
+        Image(String source) throws IOException { this(metadata(source)); }
+        Image(ZipEntry[] entries) throws IOException {
+            if (entries.length != ARCHIVES.length) throw new IOException("运行资源数量不符");
+            String[] parts = new String[entries.length];
+            for (int i = 0; i < entries.length; i++) {
+                ZipEntry e = entries[i];
+                if (e == null || e.getSize() <= 0 || e.getCrc() < 0)
+                    throw new IOException("缺少运行资源 " + ARCHIVES[i]);
+                parts[i] = "-" + e.getSize() + "-" + e.getCrc();
+            }
+            base = ".pcl-guest-1" + parts[0] + parts[1];
+            codeo = parts[2];
+            stamp = base + codeo;
+            acceptedBases = PUBLIC_BASE.equals(base)
+                    ? new String[]{base, EARLIER_BASE} : new String[]{base};
+        }
+
+        private static boolean marker(Path path) {
+            try {
+                BasicFileAttributes a = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                return a.isRegularFile() && a.size() == 0;
+            } catch (IOException ignored) {
+                return false;
+            }
+        }
+        boolean installed(File live) {
             if (!Files.isDirectory(live.toPath(), LinkOption.NOFOLLOW_LINKS)) return false;
-            try (DirectoryStream<Path> names=Files.newDirectoryStream(live.toPath(),base+"-*")) {
-                for(Path old:names) {
-                    if (old.getFileName().toString().matches(java.util.regex.Pattern.quote(base)+"-[0-9]+-[0-9]+")
-                            && Files.isRegularFile(old,LinkOption.NOFOLLOW_LINKS)) return true;
-                }
+            for (String prefix : acceptedBases) {
+                if (marker(live.toPath().resolve(prefix + codeo))) return true;
             }
             return false;
         }
-        Image(String source) throws IOException {
-            StringBuilder id = new StringBuilder(".pcl-guest-1");
-            try (ZipFile apk = new ZipFile(source)) {
-                for (int i = 0; i < count(); i++) {
-                    var entry = apk.getEntry("assets/" + ARCHIVES[i]);
-                    if (entry == null || entry.getSize() <= 0) throw new IOException("缺少运行资源 " + ARCHIVES[i]);
-                    id.append('-').append(entry.getSize()).append('-').append(entry.getCrc());
+        // Only scan on a Codeo change. Ignore unrelated images, links and user files.
+        List<Path> toolMarkers(File live) throws IOException {
+            List<Path> found = new ArrayList<>();
+            if (!Files.isDirectory(live.toPath(), LinkOption.NOFOLLOW_LINKS)) return found;
+            for (String prefix : acceptedBases) {
+                try (DirectoryStream<Path> names = Files.newDirectoryStream(live.toPath(), prefix + "-*")) {
+                    for (Path old : names) {
+                        String suffix = old.getFileName().toString().substring(prefix.length());
+                        if (suffix.matches("-[1-9][0-9]*-[0-9]+") && marker(old)) found.add(old);
+                    }
                 }
             }
-            stamp = id.toString();
-            base = stamp.substring(0,stamp.lastIndexOf('-',stamp.lastIndexOf('-')-1));
+            return found;
         }
+        boolean matchesTools(File live) throws IOException { return !toolMarkers(live).isEmpty(); }
         int count() { return ARCHIVES.length; }
         String path() { return BIN + ":/" + CODEO_BIN + ":" + SYSTEM; }
     }
@@ -82,9 +123,17 @@ public final class Guest {
                 && new File(root, "etc/ssl/certs/ca-certificates.crt").isFile();
     }
 
+    static boolean ready(File root, File workspace, Image image) {
+        return image.installed(root) && Files.isDirectory(workspace.toPath(), LinkOption.NOFOLLOW_LINKS)
+                && complete(root);
+    }
+
     private static boolean ready(Context c, Image image) {
-        return new File(root(c), image.stamp).isFile()
-                && workspace(c).isDirectory() && complete(root(c));
+        return ready(root(c), workspace(c), image);
+    }
+
+    static final class EnvironmentIssue extends IOException {
+        private EnvironmentIssue(String message) { super(message); }
     }
 
     public static boolean ready(Context c) {
@@ -140,7 +189,7 @@ public final class Guest {
         if(!present(backup))return;
         Path dest=codeoPath(live);
         if(!Files.isDirectory(backup,LinkOption.NOFOLLOW_LINKS))throw new IOException("旧组件目录无效");
-        if(present(dest) && complete(live) && Files.isRegularFile(live.toPath().resolve(image.stamp),LinkOption.NOFOLLOW_LINKS)){
+        if(present(dest) && complete(live) && image.installed(live)){
             discard(backup.toFile());
             return;
         }
@@ -170,13 +219,8 @@ public final class Guest {
             move(backup,dest);
             throw failure;
         }
-        try (DirectoryStream<Path> names=Files.newDirectoryStream(live.toPath(),image.base+"-*")) {
-            for(Path old:names) {
-                String name=old.getFileName().toString();
-                if(!name.equals(image.stamp) && name.matches(java.util.regex.Pattern.quote(image.base)+"-[0-9]+-[0-9]+")
-                        && Files.isRegularFile(old,LinkOption.NOFOLLOW_LINKS) && Files.size(old)==0)
-                    Files.delete(old);
-            }
+        for (Path previous : image.toolMarkers(live)) {
+            if (!previous.getFileName().toString().equals(image.stamp)) Files.delete(previous);
         }
         discard(backup.toFile());
     }
@@ -198,7 +242,7 @@ public final class Guest {
         Image image = new Image(c.getApplicationInfo().sourceDir);
         recoverCodeo(live,image);
         if (!ready(c,image) && image.matchesTools(live)) {
-            if(!complete(live)) throw new IOException("检测到现有环境不完整，已保留原目录。");
+            if(!complete(live)) throw new EnvironmentIssue("现有 Linux 环境缺少运行组件，已保留原目录。请勿清除应用数据。");
             dir(next);
             progress.accept("仅更新官方 Phanthy Code，保留现有 Linux 环境…");
             try (InputStream raw=c.getAssets().open("codeo.tar.gz",AssetManager.ACCESS_STREAMING)) {
@@ -207,7 +251,7 @@ public final class Guest {
             switchCodeo(live,next,image);
             discard(next);
         } else if (!ready(c, image)) {
-            if(live.exists()) throw new IOException("现有 Linux 环境版本不同，已保留原目录。");
+            if(live.exists()) throw new EnvironmentIssue("当前版本无法复用已有的 Linux 环境。已保留项目和工具，请勿清除应用数据。");
             dir(next);
             for (int i = 0; i < image.count(); i++) {
                 String part = LABELS[i];
