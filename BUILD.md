@@ -32,6 +32,10 @@ python -B ci/share.py
 
 基础系统和 PRoot 原生库取自 [DSH Go v1.8.2](https://github.com/ccch1mneyyy/dsh-Go/releases/tag/v1.8.2)。准备脚本校验原包和内部镜像，移除 DSH 的应用层及原有 Node，加入 Node.js 官方 Linux ARM64 24.24.0 与 Ubuntu libatomic。PCL 和 Codeo 由 npm 锁文件校验。共享安装使用 build 目录生成的脚本。
 
+### 从已发布的 APK 离线恢复
+
+也可从本次源码版本对应的 GitHub Release 获取原始 APK 和可信的 `SHA256SUMS.txt`，在空的 `stage` 目录下使用 `python -B from_apk.py <APK 路径> --checksums SHA256SUMS.txt` 恢复运行层，然后执行 `python -B runtime/verify_runtime.py`。脚本校验版本对应的整包摘要，仅提取运行层、原生库与许可文件。仓库中的 `tested-apk.sha256` 保留给首个公开版 0.1.12 的旧命令，后续版本使用随 Release 发布的校验清单。
+
 ## 构建和测试
 
 ```powershell
