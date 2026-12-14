@@ -203,7 +203,7 @@ public final class Desk extends Activity {
         name.setMaxLines(1);
         name.setAutoSizeTextTypeUniformWithConfiguration(11,Math.round(19*look.scale),1,android.util.TypedValue.COMPLEX_UNIT_SP);
         add(brand,name,0);
-        add(brand,label("0.1.12  测试版",11,look.text,false),1);
+        add(brand,label(BuildConfig.VERSION_NAME+"  测试版",11,look.text,false),1);
         add(bar,brand,narrow()?0:10);
         if(idle){
             shortcut(bar,"账号","/account");
@@ -259,7 +259,7 @@ public final class Desk extends Activity {
         String body=shared
             ?"在 DSH Go 本机终端或 Termux 的 Ubuntu 中运行配套脚本，启动 Phanthy Code。服务开始监听后，将 PCLO 配对串粘贴到这里。\n\n宿主已有官方程序时，可以在共享终端运行 bash pcl-share.sh claude 或 bash pcl-share.sh codex。关闭宿主后，连接会结束。"
             :"Ubuntu 24.04 · ARM64 · PRoot\n/root/workspace\n\n首次运行会安装独立环境。卸载会移除本机项目和登录记录。要复用 DSH Go 的文件，请切换到共享环境。\n\n官方启动命令\npcl phanthy-codeo serve\npcl claude\npcl codex\n\n登录、模型访问和计费由官方服务处理。";
-        prompt(shared?"如何连接共享环境":"Phanthy Pocket 0.1.12 · 个人测试版",body,"知道了",null);
+        prompt(shared?"如何连接共享环境":"Phanthy Pocket "+BuildConfig.VERSION_NAME+" · 测试版",body,"知道了",null);
     }
     private void confirmLogout(){
         prompt("退出本机 PCL 账号？","官方 PCL 将清除独立环境的本地登录状态。","退出",(d,i)->startTask("logout"));

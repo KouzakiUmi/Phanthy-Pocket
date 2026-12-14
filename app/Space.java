@@ -73,6 +73,7 @@ public final class Space extends FlutterActivity {
             switch(call.method){
                 case "init": {
                     Map<String,Object> data=new HashMap<>();
+                    data.put("version",BuildConfig.VERSION_NAME);
                     data.put("tab",getIntent().getStringExtra("tab"));
                     data.put("prefs",prefs().getAll());
                     data.put("shared",shared);

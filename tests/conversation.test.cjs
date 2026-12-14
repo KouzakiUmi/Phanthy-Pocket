@@ -18,7 +18,7 @@ async function pipe(agent,logged=true,catalog) {
     cb?.()
     return true
   }
-  const proc=Object.assign(new EventEmitter(),{argv:['node',agent],env:{PATH:'/usr/bin'},
+  const proc=Object.assign(new EventEmitter(),{argv:['node',agent,'1.2.3'],env:{PATH:'/usr/bin'},
     stdin:new EventEmitter(),stdout,exit(){},kill:(pid,sig)=>kills.push([pid,sig])})
   child.stdout=new EventEmitter()
   const stderr=child.stderr=new EventEmitter()
@@ -54,6 +54,7 @@ async function pipe(agent,logged=true,catalog) {
 }
 function initializeCodex(m,provider='phanthy_launcher') {
   assert.equal(m.sent[0].method,'initialize')
+  assert.equal(m.sent[0].params.clientInfo.version,'1.2.3')
   m.receive({id:m.sent[0].id,result:{userAgent:'hidden'}})
   assert.deepEqual(m.sent[1],{method:'initialized'})
   assert.deepEqual(m.sent[2].params,{cwd,model:'Phano-6.2s'})

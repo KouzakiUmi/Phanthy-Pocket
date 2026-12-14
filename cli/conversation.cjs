@@ -948,7 +948,7 @@ function command(data) {
 }
 
 function start(dir) {
-  if (!['claude','codex'].includes(agent) || process.argv.length!==2) return finish('F agent')
+  if (!['claude','codex'].includes(agent) || process.argv.length!==3 || !/^\d+\.\d+\.\d+$/.test(process.argv[2])) return finish('F agent')
   if (!dir.startsWith('/') || /[\x00-\x1f\x7f]/.test(dir)) return finish('F directory')
   try { if (!fs.statSync(dir).isDirectory()) return finish('F directory') }
   catch { return finish('F directory') }
@@ -991,7 +991,7 @@ function start(dir) {
       if(pathLine)publicLine(pathLine,'pcl status')
       timeout(90000)
       if (claude) write({type:'control_request',request_id:'pocket-init',request:{subtype:'initialize'}})
-      else rpc('initialize',{clientInfo:{name:'phanthy_pocket',version:'0.1.12'}})
+      else rpc('initialize',{clientInfo:{name:'phanthy_pocket',version:process.argv[2]}})
     })
   })
 }

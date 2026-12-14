@@ -1,10 +1,10 @@
 # 共享 DSH Go 的 Ubuntu 与工作区
 
-适用于 **Phanthy Pocket 0.1.12**。请使用 [v0.1.12 公开版](https://github.com/KouzakiUmi/Phanthy-Pocket/releases/tag/v0.1.12) 同一页的 APK 和两个脚本。CI 根据包内实际内容生成脚本校验值。手机 App 的共享配对仅支持 Phanthy Code（Codeo）。DSH Go 提供工作区和 Linux 工具链，独立 App 负责显示和输入。前端无需 DSH Go 主机密钥、私有目录权限或 Root。宿主已装的 Claude Code 和 Codex 也可以通过同一份 PCL 在宿主终端里使用。
+适用于 **Phanthy Pocket**。请使用 [最新公开版](https://github.com/KouzakiUmi/Phanthy-Pocket/releases/latest) 同一页的 APK 和两个脚本。CI 根据包内实际内容生成脚本校验值。手机 App 的共享配对仅支持 Phanthy Code（Codeo）。DSH Go 提供工作区和 Linux 工具链，独立 App 负责显示和输入。前端无需 DSH Go 主机密钥、私有目录权限或 Root。宿主已装的 Claude Code 和 Codex 也可以通过同一份 PCL 在宿主终端里使用。
 
 ## 思考深度
 
-使用 0.1.12 附带的 pcl-share.sh 时，可把同版本的 pcl-variants.cjs 放在脚本旁，保留文件名与内容。脚本校验它的 SHA-256 后，从宿主 PCL 的本地目录中读取已有的思考档位，给 Codeo 提供临时配置。没有辅助文件时仍可启动，按 Codeo 原有配置显示。模型目录刚建立或刷新时，重新启动共享服务后再选择档位。此辅助配置不适用于独立运行的 Claude Code 或 Codex。
+使用公开版附带的 pcl-share.sh 时，可把同版本的 pcl-variants.cjs 放在脚本旁，保留文件名与内容。脚本校验它的 SHA-256 后，从宿主 PCL 的本地目录中读取已有的思考档位，给 Codeo 提供临时配置。没有辅助文件时仍可启动，按 Codeo 原有配置显示。模型目录刚建立或刷新时，重新启动共享服务后再选择档位。此辅助配置不适用于独立运行的 Claude Code 或 Codex。
 
 ## 选择 Linux 环境
 
@@ -15,11 +15,11 @@
 
 ## 离线准备
 
-把新版 `pcl-share.sh` 与 APK 放到 Linux 用户可读的目录。以下示例假定两者在当前目录。本版使用 Codeo 0.2.21，使用新版脚本和本版 APK 单独安装到 0.1.12 目录。若宿主仍运行旧版 Codeo 0.2.20 和协议 2，可沿用旧脚本配对，无需为了更新手机应用而重装宿主。安装过程中不会联网或下载依赖。
+把新版 `pcl-share.sh` 与 APK 放到 Linux 用户可读的目录。以下示例以 0.1.13 为例，安装时按实际版本替换文件名。应用版本和共享运行组件的目录版本可能不同。本版使用 Codeo 0.2.21，使用新版脚本和本版 APK 单独安装到 0.1.12 目录。若宿主仍运行旧版 Codeo 0.2.20 和协议 2，可沿用旧脚本配对，无需为了更新手机应用而重装宿主。安装过程中不会联网或下载依赖。
 
 ```bash
 helper="$(realpath ./pcl-share.sh)"
-bash "$helper" install ./Phanthy-Pocket-0.1.12-arm64.apk
+bash "$helper" install ./Phanthy-Pocket-0.1.13-arm64.apk
 bash "$helper" status
 ```
 

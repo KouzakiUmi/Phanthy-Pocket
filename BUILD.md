@@ -1,4 +1,4 @@
-# 构建 Phanthy Pocket 0.1.12
+# 构建 Phanthy Pocket
 
 ## 准备环境
 
@@ -8,7 +8,13 @@
 
 ## 公开版构建
 
-在 [Android release](.github/workflows/release.yml) 工作流中选择 main 并手动触发。工作流从锁定的上游文件生成 Linux、PCL 和 Codeo 三个运行层，在 Ubuntu 上构建应用并运行测试。签名和校验通过后，工作流按本次提交发布 APK、配套脚本、来源说明和 SHA-256 清单。每个版本号只发布一次。
+[Android release](.github/workflows/release.yml) 会在 `main` 收到 [mobile/pubspec.yaml](mobile/pubspec.yaml) 的版本变更时自动发布。只需要在准备好新版本时修改顶层的 `version` 字段，例如将 `0.1.13+14` 改成 `0.1.14+15`。加号前为版本名，后为 Android 版本代码，两者都需要按顺序递增。可选更新说明放在 `docs/releases/0.1.14.md`。将改动推到 `main` 后，无需另打标签或手动上传 APK。
+
+只修改文档或其他源码不会触发发布。更改 pubspec 中的依赖时，如果版本号没变，检查任务会跳过构建。已发布的版本不会重复上传。若构建中断，可在 GitHub Actions 中重新运行原工作流，或选择 `main` 手动触发未发布的版本。已有同名草稿时，只有同一提交生成的自动发布草稿可以重试。
+
+工作流在 Ubuntu 上从锁定的上游文件生成 Linux、PCL 和 Codeo 三个运行层，检查启动器、运行环境和界面后签名。它会核对 APK 的包名、版本、证书与内容，将文件放入 GitHub Release 草稿，核对每个附件的大小和 SHA-256 后再公开并生成标签。安装包、共享脚本、来源清单和校验值见 [最新发布](https://github.com/KouzakiUmi/Phanthy-Pocket/releases/latest)。
+
+运行 `python -B -m unittest discover -s tests -p test_release.py` 可离线检查发布规则。在有标签的 Git 仓库中运行 `python -B -m ci.release` 可查询版本是否满足发布条件。两个命令均不会发布。
 
 维护者须在 GitHub Actions Secrets 中配置 `POCKET_CI_KEYSTORE`（别名 pocket 的 PKCS12 文件的 Base64 值）和 `POCKET_CI_PASSWORD`（口令）。工作流用 `CERT` 固定公开版证书指纹。请勿把密钥、密码或 Base64 内容提交到仓库。自行构建使用自己的签名。
 
@@ -69,12 +75,13 @@ flutter test --no-pub --dart-define=PREVIEWS=true --update-goldens test/pocket_t
 ```powershell
 $cp = "$env:ORG_JSON_JAR;$env:ANDROID_HOME/platforms/android-36/android.jar"
 javac -encoding UTF-8 -cp $cp -d build/test-checks app/LocalPage.java app/WebChoice.java app/OfficialAssets.java tests/LocalPageTest.java runtime/Guest.java tests/GuestCodeoTest.java
-java -cp "build/test-checks;$cp" io.github.kouzakiumi.pcldesk.LocalPageTest build/Phanthy-Pocket-0.1.12-arm64.apk
+$apk = python -B -c "from ci.release import CURRENT; print('build/' + CURRENT.apk)"
+java -cp "build/test-checks;$cp" io.github.kouzakiumi.pcldesk.LocalPageTest $apk
 java -cp "build/test-checks;$cp" io.github.kouzakiumi.pcldesk.GuestCodeoTest
 ```
 
 原版网页测试需要本机 Chrome 与 playwright-core。可设置 `CHROME` 和 `PLAYWRIGHT_CORE` 分别指向可执行文件与模块目录。测试从签名 APK 提取 952 份网页文件，在桌面 Chrome 中拦截页面请求并使用模拟数据。包括中文路径、默认档位、已有会话、新草稿、网页选择回传和错误来源拒绝。此测试不启动账号或模型，也不覆盖 Android WebView 的实际生命周期。
 
 ```powershell
-python -B tests/verify_web.py build/Phanthy-Pocket-0.1.12-arm64.apk
+python -B tests/verify_web.py
 ```

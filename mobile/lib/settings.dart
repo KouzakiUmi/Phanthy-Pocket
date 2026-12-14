@@ -400,7 +400,7 @@ class _SettingsState extends State<Settings> {
                           borderRadius: BorderRadius.circular(13),
                         ),
                         child: Text(
-                          r'$ pcl status' + '\n' + 'Phanthy Pocket  0.1.12',
+                          r'$ pcl status' + '\n' + 'Phanthy Pocket  ${p.version}',
                           style: TextStyle(
                             fontFamily: p.mono,
                             fontSize: p.codeSize,
@@ -475,7 +475,7 @@ class _SettingsState extends State<Settings> {
                   () => showAboutDialog(
                     context: c,
                     applicationName: 'Phanthy Pocket',
-                    applicationVersion: '0.1.12 · ARM64',
+                    applicationVersion: '${p.version} · ARM64',
                     applicationIcon: Image.asset('brand.png', width: 42),
                     children: const [
                       Text(
@@ -483,7 +483,7 @@ class _SettingsState extends State<Settings> {
                       ),
                     ],
                   ),
-                  detail: '0.1.12  ·  PCL 0.4.4  ·  Codeo 0.2.21',
+                  detail: '${p.version}  ·  PCL 0.4.4  ·  Codeo 0.2.21',
                 ),
                 item(
                   c,

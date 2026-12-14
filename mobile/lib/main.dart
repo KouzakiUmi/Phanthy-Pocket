@@ -43,7 +43,8 @@ Future<void> main() async {
 
 class Prefs extends ChangeNotifier {
   Prefs(Data info)
-    : start = info['tab'] ?? '/',
+    : version = info['version'] ?? 'dev',
+      start = info['tab'] ?? '/',
       shared = info['shared'] == true,
       active = info['active'] == true,
       data = Map<String, String>.from(info['prefs'] ?? {}),
@@ -58,7 +59,7 @@ class Prefs extends ChangeNotifier {
   }
   final bool shared, active;
   final int port;
-  final String password, start;
+  final String password, start, version;
   final Map<String, String> data;
   // Deliberately scoped to this Flutter workspace. Never write prompts,
   // partial commands or selection ranges to Android preferences.

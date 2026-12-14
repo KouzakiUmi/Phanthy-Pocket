@@ -1,4 +1,5 @@
-"""Android 0.1.12 Windows / Linux build. Requires Flutter 3.47, SDK36, JDK 17."""
+"""Android Windows / Linux build. Requires Flutter 3.47, SDK36, JDK 17."""
+from ci.release import CURRENT
 from build import ANDROID, OUT, R, STAGE, BT, add_official_ui, key, run, sha
 import sys,zipfile,os,shutil,subprocess,tempfile
 from pathlib import Path
@@ -26,7 +27,7 @@ env=os.environ.copy()
 env.update(FLUTTER_ROOT=str(flutter),FLUTTER_SUPPRESS_ANALYTICS='true',ANDROID_HOME=str(sdk),
            JAVA_HOME=str(java),ANDROID_SDK_ROOT=str(sdk))
 env['PATH']=str(flutter/'bin')+os.pathsep+str(java/'bin')+os.pathsep+env['PATH']
-(android/'local.properties').write_text('sdk.dir='+sdk.as_posix()+'\nflutter.sdk='+flutter.as_posix()+'\nflutter.versionCode=13\nflutter.versionName=0.1.12\nflutter.buildMode=release\n',encoding='utf8')
+(android/'local.properties').write_text('sdk.dir='+sdk.as_posix()+'\nflutter.sdk='+flutter.as_posix()+f'\nflutter.versionCode={CURRENT.code}\nflutter.versionName={CURRENT.name}\nflutter.buildMode=release\n',encoding='utf8')
 OUT.mkdir(exist_ok=True)
 if '--pack' not in sys.argv:
     args=[android/tool('gradlew.bat'),'--console=plain','--max-workers=4','-I',android/'local-maven.gradle',
@@ -61,7 +62,7 @@ with tempfile.TemporaryDirectory(dir=OUT) as folder:
         assert 'lib/arm64-v8a/libflutter.so' in z.namelist()
     run(BT/tool('zipalign.exe'),'-f','-P','16','4',apk,tmp/'aligned.apk')
     store,pwd=key()
-    dst=OUT/'Phanthy-Pocket-0.1.12-arm64.apk'
+    dst=OUT/CURRENT.apk
     run(BT/tool('apksigner.bat'),'sign','--ks',store,'--ks-pass','file:'+str(pwd),'--ks-key-alias','pocket',
         '--v4-signing-enabled','false','--out',dst,tmp/'aligned.apk')
     run(BT/tool('apksigner.bat'),'verify','--verbose','--print-certs',dst)

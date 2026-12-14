@@ -285,6 +285,7 @@ final class CliBridge implements AutoCloseable {
             failure = s.install ? "install" : "pty";
             ProcessBuilder pb = Guest.command(app, NODE, "-e",
                     script(s.install ? "install.cjs" : s.conversation ? "conversation.cjs" : "pty.cjs"), s.agent);
+            if (s.conversation && !s.install) pb.command().add(BuildConfig.VERSION_NAME);
             pb.redirectError(DISCARD);
             if (s.install) pb.redirectOutput(DISCARD);
             if (s.stopping || closed) return;
