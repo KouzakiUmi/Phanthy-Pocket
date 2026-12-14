@@ -24,6 +24,10 @@ LAYERS = {
     "base": "0410ca311702849d3f03a5dba0a2cc85b00cb2fe25ee8145dcc14eac753e7a16",
     "engine": "24bef940eef60c8b187deef58899bf677b923dafc2c0757d7076e5e6ab5fd16a",
 }
+PUBLIC_LAYERS = {
+    "base": "6dcb41fd43d397a762e71824b1f745134a02a04a49b9d086c37a60941960433b",
+    "engine": "1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31",
+}
 ATOMIC_DEB = "libatomic1_14-20240412-0ubuntu1_arm64.deb"
 ATOMIC_DEB_SHA = "017fa4bd88e8ff1cbaf75a26765b8c1255a5cd91d6ce838273bcb64190f15e37"
 ATOMIC_SHA = "eb3de41aebdb23b298c986c9970e0d13fb5746c25541037152546b1627af75a1"
@@ -59,13 +63,14 @@ def keep(name, layer):
     )
 
 
-def prepare(src, stage):
+def prepare(src, stage, *, public=False):
     source = src / "assets" / "runtime"
     manifest = json.loads((source / "manifest.json").read_bytes())
     require(manifest["abi"] == ABI and manifest["nodeVersion"].lstrip("v") == "24.24.0", "Wrong guest ABI/Node")
     layers = {k: source / f"{k}-{ABI}.tar.xz" for k in LAYERS}
+    checksums = PUBLIC_LAYERS if public else LAYERS
     for k, path in layers.items():
-        require(digest(path) == LAYERS[k], f"Unexpected {k} layer checksum")
+        require(digest(path) == checksums[k], f"Unexpected {k} layer checksum")
     assets, lib = stage / "assets", stage / "lib" / ABI
     notices = assets / "licenses"
     notices.mkdir(parents=True, exist_ok=True)
@@ -107,9 +112,33 @@ def prepare(src, stage):
             add(item, io.BytesIO(data))
 
         for layer, path in layers.items():
+            if public and layer == "engine":
+                for folder in ("opt", "opt/node", "opt/node/etc", "usr/local/bin"):
+                    if folder not in names:
+                        item = tarfile.TarInfo(folder)
+                        item.type, item.mode = tarfile.DIRTYPE, 0o755
+                        add(item)
+                for path_name in sorted(BIN_LINKS):
+                    item = tarfile.TarInfo(path_name)
+                    item.type, item.mode = tarfile.SYMTYPE, 0o777
+                    item.linkname = "../../../opt/node/bin/" + posixpath.basename(path_name)
+                    add(item)
             with lzma.open(path, "rb") as decoded, tarfile.open(fileobj=decoded, mode="r|", bufsize=65536) as upstream:
                 for entry in upstream:
                     name = entry.name
+                    if public and layer == "base":
+                        # The upstream image is monolithic. Remove its entire app layer.
+                        if any(name == p or name.startswith(p + "/") for p in manifest["upgrade"]["paths"]):
+                            continue
+                    if public and layer == "engine":
+                        prefix = "node-v24.24.0-linux-arm64"
+                        if name == prefix:
+                            continue
+                        require(name.startswith(prefix + "/"), "Wrong Node archive layout")
+                        rel = name[len(prefix)+1:]
+                        if rel.split("/")[0] not in {"bin", "lib", "LICENSE"}:
+                            continue
+                        entry.name = name = "opt/node/" + rel
                     if not keep(name, layer):
                         continue
                     payload = upstream.extractfile(entry) if entry.isfile() else None
@@ -129,9 +158,14 @@ def prepare(src, stage):
         if "opt/node/lib/libatomic.so.1" not in names:
             deb = src.parents[1] / ".cache" / "ubuntu" / "debs" / ATOMIC_DEB
             require(digest(deb) == ATOMIC_DEB_SHA, "Unexpected Ubuntu libatomic archive")
-            archive = subprocess.run(["tar", "-xOf", deb, "data.tar.zst"], check=True, stdout=subprocess.PIPE)
-            data = subprocess.run(["tar", "-xOf", "-", "./usr/lib/aarch64-linux-gnu/libatomic.so.1.2.0"],
-                                  input=archive.stdout, stdout=subprocess.PIPE, check=True).stdout
+            if os.name != "nt":
+                archive = subprocess.check_output(["dpkg-deb", "--fsys-tarfile", deb])
+                with tarfile.open(fileobj=io.BytesIO(archive)) as t:
+                    data = t.extractfile("./usr/lib/aarch64-linux-gnu/libatomic.so.1.2.0").read()
+            else:
+                archive = subprocess.run(["tar", "-xOf", deb, "data.tar.zst"], check=True, stdout=subprocess.PIPE)
+                data = subprocess.run(["tar", "-xOf", "-", "./usr/lib/aarch64-linux-gnu/libatomic.so.1.2.0"],
+                                      input=archive.stdout, stdout=subprocess.PIPE, check=True).stdout
             require(hashlib.sha256(data).hexdigest() == ATOMIC_SHA, "Unexpected libatomic library")
             plain("opt/node/lib/libatomic.so.1", data)
 
@@ -152,10 +186,10 @@ def prepare(src, stage):
     os.replace(temp, assets / "runtime.tar.gz")
     provenance = {
         "abi": ABI, "node": manifest["nodeVersion"], "ubuntu": manifest["ubuntuVersion"],
-        "nodeBinary": "Linux arm64 24.24.0 from local private-24 engine layer with debug sections blanked",
+        "nodeBinary": "Official Node.js 24.24.0 Linux arm64" if public else "Linux arm64 24.24.0 from local private-24 engine layer with debug sections blanked",
         "libatomicDebSha256": ATOMIC_DEB_SHA, "libatomicSha256": ATOMIC_SHA,
         "proot": manifest["prootVersion"], "native": manifest["jniLibs"],
-        "inputLayerDigests": LAYERS, "filesAndDirectories": len(names),
+        "inputLayerDigests": checksums, "filesAndDirectories": len(names),
         "regularFileBytes": size, "sha256": digest(assets / "runtime.tar.gz"),
     }
     (notices / "runtime-sources.json").write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
