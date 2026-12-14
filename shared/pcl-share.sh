@@ -18,7 +18,7 @@ esac
 [[ "$(uname -s)" == Linux && "$(uname -m)" == aarch64 ]] || fail '需要 ARM64 Linux 环境。'
 [[ -e /lib/ld-linux-aarch64.so.1 || -e /lib/aarch64-linux-gnu/ld-linux-aarch64.so.1 ]] || fail '请进入 ARM64 glibc 环境。'
 readonly base="$HOME/.local/share/dsh-pcl"
-readonly version=0.1.11
+readonly version=0.1.12
 readonly tools="$base/$version/opt/pcl"
 readonly node24="$base/$version/opt/node/bin/node"
 readonly launcher="$tools/node_modules/phanthy-code-launcher/dist/cli.js"
@@ -35,12 +35,12 @@ base.mkdir(exist_ok=True,parents=True)
 final=base/sys.argv[3]
 if final.exists() or final.is_symlink():sys.exit("这个版本已存在，可直接执行 status。")
 digests={
-    "runtime.tar.gz":(126990436,"b91ea8104b00e1d9cb0ec2941d82f8391ed276811a1e90f754109f2a5a4a4ffa"),
+    "runtime.tar.gz":(127847776,"e4bebf98ef760636ecf34a88690d0ede74c5d7d9fa502577ca346f719389107c"),
     "agents.tar.gz":(453673,"729d47400c091010afae4e36e9e51fc4e3f1ee12255da3e15dcd043b581fc30e"),
     "codeo.tar.gz":(73042042,"cec34c326cc3076518e0d109e6c06703c0b88c80ddf36ce560324f3edac3b372"),
 }
 node_files={
-    "opt/node/bin/node":(0o755,"31060671fc04cf7b0f73b92c3a093367ac37b42653450c75d946ae7b234410e7"),
+    "opt/node/bin/node":(0o755,"b8f5804352b9aa4f85b08680b5f0f9d98b3fa1f8962ba6666b81bc9d4e1bc04d"),
     "opt/node/LICENSE":(0o644,"0d3371e921ea91519c5fb046f169eb2fb3ac3a9cee53d06a7e87604425dc491b"),
 }
 
@@ -53,7 +53,7 @@ def copy_checked(src, target, digest):
             h.update(block)
             f.write(block)
     if h.hexdigest()!=digest:
-        sys.exit("校验失败 "+target.name+"，请检查 APK 是否包含 0.1.11 版运行组件。")
+        sys.exit("校验失败 "+target.name+"，请检查 APK 是否包含 0.1.12 版运行组件。")
 
 def node_only(archive,root):
     # Read regular files only. No system directory, startup file or npm shim is overlaid.
@@ -79,7 +79,7 @@ with tempfile.TemporaryDirectory(dir=base) as tmp, zipfile.ZipFile(apk) as z:
         archive=pathlib.Path(tmp)/name
         path="assets/"+name
         if z.namelist().count(path)!=1 or z.getinfo(path).file_size!=size:
-            sys.exit("运行组件不匹配 "+name+"，请使用包含 0.1.11 版组件的 APK。")
+            sys.exit("运行组件不匹配 "+name+"，请使用包含 0.1.12 版组件的 APK。")
         with z.open(path) as src:
             copy_checked(src,archive,digest)
         if name=="runtime.tar.gz":
