@@ -31,12 +31,6 @@ PUBLIC_LAYERS = {
 ATOMIC_DEB = "libatomic1_14-20240412-0ubuntu1_arm64.deb"
 ATOMIC_DEB_SHA = "017fa4bd88e8ff1cbaf75a26765b8c1255a5cd91d6ce838273bcb64190f15e37"
 ATOMIC_SHA = "eb3de41aebdb23b298c986c9970e0d13fb5746c25541037152546b1627af75a1"
-LIBS = {
-    "libandroid-shmem.so": "84475798e07c8174dbbfaec70a827fdb02f19ffa69a589380c13e7507fd0e731",
-    "libproot-loader.so": "1da54355333cca3fb6ee10e3b82a24df24fb230c99241ce83809bf9e240609b5",
-    "libproot.so": "68e93c171e7c4e00ce1083ec7b6bf6b8c3a28c6c59cd17a06b625062913be527",
-    "libtalloc.so": "160d39bc0d7ed946f22310d1d6f20addda21b02b0972dffe929fe49951543941",
-}
 OMIT = {
     "etc/apt/apt.conf.d/99-dsh-app-not-root", "etc/apt/apt.conf.d/99dsh-app-proot",
     "etc/pip.conf", "etc/resolv.conf", "usr/local/bin/dpkg",
@@ -71,16 +65,9 @@ def prepare(src, stage, *, public=False):
     checksums = PUBLIC_LAYERS if public else LAYERS
     for k, path in layers.items():
         require(digest(path) == checksums[k], f"Unexpected {k} layer checksum")
-    assets, lib = stage / "assets", stage / "lib" / ABI
+    assets = stage / "assets"
     notices = assets / "licenses"
     notices.mkdir(parents=True, exist_ok=True)
-    lib.mkdir(parents=True, exist_ok=True)
-    for name, sha in LIBS.items():
-        path = src / "jniLibs" / ABI / name
-        require(digest(path) == sha, f"Unexpected native input {name}")
-        shutil.copyfile(path, lib / name)
-    for name in ("libandroid-shmem-copyright.txt", "libtalloc-notice.txt", "proot-COPYING.txt"):
-        shutil.copyfile(source / "licenses" / name, notices / name)
 
     names = set()
     size = 0
@@ -169,7 +156,7 @@ def prepare(src, stage, *, public=False):
             require(hashlib.sha256(data).hexdigest() == ATOMIC_SHA, "Unexpected libatomic library")
             plain("opt/node/lib/libatomic.so.1", data)
 
-        # PRoot directories belong to this app. The private user home is bound separately.
+        # Bind-mount placeholders belong to this app. The private user home is bound separately.
         for name, mode in (("var/lib/pcl", 0o755), ("var/lib/pcl/shm", 0o1777), ("var/lib/pcl/empty", 0o755)):
             entry = tarfile.TarInfo(name)
             entry.type = tarfile.DIRTYPE
@@ -184,14 +171,17 @@ def prepare(src, stage, *, public=False):
                             "root/workspace", "tmp", "usr/lib/ld-linux-aarch64.so.1"}
     require(required <= names, "Missing runtime files " + repr(required - names))
     os.replace(temp, assets / "runtime.tar.gz")
+    tawc_manifest = notices / "tawcroot-manifest.json"
     provenance = {
         "abi": ABI, "node": manifest["nodeVersion"], "ubuntu": manifest["ubuntuVersion"],
         "nodeBinary": "Official Node.js 24.24.0 Linux arm64" if public else "Linux arm64 24.24.0 from local private-24 engine layer with debug sections blanked",
         "libatomicDebSha256": ATOMIC_DEB_SHA, "libatomicSha256": ATOMIC_SHA,
-        "proot": manifest["prootVersion"], "native": manifest["jniLibs"],
+        "launcher": "tawcroot",
         "inputLayerDigests": checksums, "filesAndDirectories": len(names),
         "regularFileBytes": size, "sha256": digest(assets / "runtime.tar.gz"),
     }
+    if tawc_manifest.is_file():
+        provenance["tawcroot"] = json.loads(tawc_manifest.read_text(encoding="utf-8"))
     (notices / "runtime-sources.json").write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
     print("runtime.tar.gz", (assets / "runtime.tar.gz").stat().st_size, provenance["sha256"])
 

@@ -350,13 +350,17 @@ extension _MobileAgentCommands on _AgentChatState {
   }
 
   Widget controlBar(BuildContext c) {
-    final cs = colors(c);
+    final t = tokensOf(c);
     final veryNarrow =
         MediaQuery.sizeOf(c).width < 350 ||
         MediaQuery.textScalerOf(c).scale(14) > 17;
     final style = TextButton.styleFrom(
       padding: const EdgeInsets.symmetric(horizontal: 9),
-      minimumSize: const Size(42, 40),
+      minimumSize: const Size(38, 34),
+      backgroundColor: t.surfaceElevated,
+      foregroundColor: t.ink,
+      shape: const StadiumBorder(),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
     final selected = info.next ? '下轮 · ' + info.label : info.label;
     final depthName = Engine.effortLabels[info.effort];
@@ -370,13 +374,14 @@ extension _MobileAgentCommands on _AgentChatState {
             child: Text(
               veryNarrow ? '/' : '/  命令',
               style: TextStyle(
-                fontSize: veryNarrow ? 19 : 14,
+                fontSize: veryNarrow ? 17 : 12.5,
                 fontWeight: FontWeight.w700,
+                color: t.primary,
               ),
             ),
           ),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: 6),
         Expanded(
           child: Align(
             alignment: Alignment.centerLeft,
@@ -390,13 +395,17 @@ extension _MobileAgentCommands on _AgentChatState {
                   children: [
                     if (switching)
                       const SizedBox(
-                        width: 16,
-                        height: 16,
+                        width: 14,
+                        height: 14,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     else
-                      const Icon(Icons.auto_awesome_outlined, size: 16),
-                    const SizedBox(width: 6),
+                      Icon(
+                        Icons.auto_awesome_outlined,
+                        size: 15,
+                        color: t.primary,
+                      ),
+                    const SizedBox(width: 5),
                     Flexible(
                       child: Text(
                         restorePending
@@ -406,42 +415,58 @@ extension _MobileAgentCommands on _AgentChatState {
                             : selected,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13),
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
-                    const Icon(Icons.arrow_drop_down, size: 17),
+                    Icon(Icons.arrow_drop_down, size: 17, color: t.inkMuted),
                   ],
                 ),
               ),
             ),
           ),
         ),
-        if (info.levels.isNotEmpty)
+        if (info.levels.isNotEmpty) ...[
+          const SizedBox(width: 6),
           Tooltip(
             message: '思考深度',
             child: TextButton(
               onPressed: canSubmit ? () => depth() : null,
-              style: style,
+              style: style.copyWith(
+                backgroundColor: WidgetStatePropertyAll(
+                  depthName != null ? t.primarySoft : t.surfaceElevated,
+                ),
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.psychology_outlined, size: 17),
+                  Icon(
+                    Icons.psychology_outlined,
+                    size: 16,
+                    color: depthName != null ? t.primary : t.inkMuted,
+                  ),
                   if (!veryNarrow || depthName != null) ...[
                     const SizedBox(width: 4),
                     Text(
                       depthName ?? '思考',
-                      style: const TextStyle(fontSize: 13),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ],
                 ],
               ),
             ),
           ),
+        ],
         IconButton(
           visualDensity: VisualDensity.compact,
           tooltip: '会话状态',
           onPressed: () => facts('status'),
-          icon: Icon(Icons.tune_rounded, size: 19, color: cs.primary),
+          icon: Icon(Icons.tune_rounded, size: 19, color: t.primary),
         ),
       ],
     );
@@ -480,11 +505,11 @@ extension _MobileAgentCommands on _AgentChatState {
       info: info,
       ready: ready || ended,
       open: () => facts('output'),
-      summary: Material(
-        color: cs.panel,
-        borderRadius: BorderRadius.circular(19),
+      summary: HairlineCard(
+        color: tokensOf(c).panel,
+        radius: 20,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(15, 12, 15, 12),
+          padding: const EdgeInsets.fromLTRB(15, 13, 15, 13),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

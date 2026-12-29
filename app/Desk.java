@@ -22,6 +22,9 @@ public final class Desk extends Activity {
     private LinearLayout webFrame;
     private AlertDialog dialog;
     private TextView dialogTitle;
+    private LinearLayout updateBody;
+    private boolean updateDialogOpen;
+    private final AppUpdater.Listener updateListener = this::onUpdateState;
     private PopupMenu menu;
     private boolean shared, waiting, starting;
     private String selectedProgram;
@@ -50,6 +53,15 @@ public final class Desk extends Activity {
     private void pad(View v,int x,int y){v.setPadding(dp(x),dp(y),dp(x),dp(y));}
     private GradientDrawable rect(int color,int radius){
         GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(dp(radius));return d;
+    }
+    private GradientDrawable rectBorder(int color,int strokeColor,int radius){
+        GradientDrawable d=rect(color,radius); d.setStroke(Math.max(1,dp(1)),strokeColor);return d;
+    }
+    private TextView pill(String s,int fg,int bg){
+        TextView v=label(s,11,fg,true);
+        v.setBackground(rectBorder(bg,look.line,99));
+        v.setPadding(dp(8),dp(2),dp(8),dp(2));
+        return v;
     }
     private void tap(View v,int color,int radius,Runnable action){
         boolean dark=color==look.primary?!look.dark:look.dark;
@@ -88,7 +100,7 @@ public final class Desk extends Activity {
         lp.setMarginStart(dp(gap));row.addView(child,lp);
     }
     private LinearLayout panel(LinearLayout parent,int color,int top){
-        LinearLayout v=box(false);v.setBackground(rect(color,21));pad(v,18,18);
+        LinearLayout v=box(false);v.setBackground(rectBorder(color,look.line,22));pad(v,18,18);
         add(parent,v,top);return v;
     }
     private void button(LinearLayout parent,String title,int fg,int bg,int top,int res,Runnable action){
@@ -142,7 +154,10 @@ public final class Desk extends Activity {
         shared=state!=null&&state.getBoolean("shared")&&Host.live==null;
         if((state!=null&&state.getBoolean("workspaceOpened")) ||
                 getIntent().getBooleanExtra(TaskNotices.FROM_NOTICE,false)) notice="";
-        Host.changed=observer;refresh();
+        Host.changed=observer;
+        AppUpdater.addListener(updateListener);
+        AppUpdater.maybeAutoCheck(this);
+        refresh();
     }
     @Override protected void onResume(){
         super.onResume();
@@ -223,9 +238,12 @@ public final class Desk extends Activity {
             menu=new PopupMenu(this,overflow,Gravity.END);
             menu.setOnDismissListener(closed->{if(menu==closed)menu=null;});
             menu.getMenu().add(0,1,0,look.menuTitle(this,"运行环境与说明"));
-            if(idle&&!shared)menu.getMenu().add(0,2,1,look.menuTitle(this,"退出 PCL 登录"));
+            menu.getMenu().add(0,3,1,look.menuTitle(this,"检查更新"));
+            if(idle&&!shared)menu.getMenu().add(0,2,2,look.menuTitle(this,"退出 PCL 登录"));
             menu.setOnMenuItemClickListener(item->{
-                if(item.getItemId()==2)confirmLogout();else about();
+                if(item.getItemId()==2)confirmLogout();
+                else if(item.getItemId()==3)showUpdateDialog(true);
+                else about();
                 return true;
             });menu.show();
         });
@@ -239,7 +257,7 @@ public final class Desk extends Activity {
         if(action!=null)builder.setNegativeButton("取消",null);
         dialog=builder.create();
         dialog.setOnDismissListener(closed->{
-            if(dialog==closed){dialog=null;dialogTitle=null;}
+            if(dialog==closed){dialog=null;dialogTitle=null;updateBody=null;updateDialogOpen=false;}
         });
         dialog.show();
         styleDialog();
@@ -258,7 +276,7 @@ public final class Desk extends Activity {
     private void about(){
         String body=shared
             ?"在 DSH Go 本机终端或 Termux 的 Ubuntu 中运行配套脚本，启动 Phanthy Code。服务开始监听后，将 PCLO 配对串粘贴到这里。\n\n宿主已有官方程序时，可以在共享终端运行 bash pcl-share.sh claude 或 bash pcl-share.sh codex。关闭宿主后，连接会结束。"
-            :"Ubuntu 24.04 · ARM64 · PRoot\n/root/workspace\n\n首次运行会安装独立环境。卸载会移除本机项目和登录记录。要复用 DSH Go 的文件，请切换到共享环境。\n\n官方启动命令\npcl phanthy-codeo serve\npcl claude\npcl codex\n\n登录、模型访问和计费由官方服务处理。";
+            :"Ubuntu 24.04 · ARM64 · tawcroot\n/root/workspace\n\n需要 Android 10 及以上。首次运行会安装独立环境（单进程 seccomp/SIGSYS 启动器）。卸载会移除本机项目和登录记录。要复用 DSH Go 的文件，请切换到共享环境。\n\n官方启动命令\npcl phanthy-codeo serve\npcl claude\npcl codex\n\n登录、模型访问和计费由官方服务处理。";
         prompt(shared?"如何连接共享环境":"Phanthy Pocket "+BuildConfig.VERSION_NAME+" · 测试版",body,"知道了",null);
     }
     private void confirmLogout(){
@@ -279,7 +297,7 @@ public final class Desk extends Activity {
         item.setSelected(selected);add(row,item,external?4:0);
     }
     private void modes(LinearLayout root){
-        LinearLayout row=box(true);row.setBackground(rect(look.line,17));pad(row,4,4);
+        LinearLayout row=box(true);row.setBackground(rectBorder(look.surface,look.line,18));pad(row,4,4);
         mode(row,false);mode(row,true);add(root,row,14);
     }
     private boolean problem(String text){
@@ -319,7 +337,7 @@ public final class Desk extends Activity {
             add(option,words,12);
         }else{
             add(option,label(title,15,look.ink,true),12);
-            horizontal(option,description,WRAP,WRAP,4);
+            horizontal(option,pill(detail,selected?look.primary:look.cardText,selected?look.card:look.surface),WRAP,WRAP,6);
         }
         add(parent,option,parent.getChildCount()==0?0:7);
     }
@@ -349,14 +367,152 @@ public final class Desk extends Activity {
         }
         horizontal(row,icon(R.drawable.desk_arrow,look.text),17,17,5);add(group,row,0);
     }
+    private void onUpdateState(java.util.Map<String,Object> ignored){
+        runOnUiThread(()->{
+            if(isFinishing()||isDestroyed())return;
+            if(updateDialogOpen && updateBody!=null && dialog!=null && dialog.isShowing()){
+                renderUpdateBody(AppUpdater.currentSnapshot(this));
+            } else if(web==null && Host.live==null && !waiting && !starting && session==null){
+                home(true);
+            }
+        });
+    }
+    private String updateBadgeText(java.util.Map<String,Object> snap){
+        String s=String.valueOf(snap.get("state"));
+        String tag=String.valueOf(snap.get("tag"));
+        return switch(s){
+            case "ready" -> "已下载待安装";
+            case "downloading" -> "正在下载更新";
+            case "verifying" -> "正在校验";
+            case "signatureMismatch" -> "签名不一致";
+            case "available" -> tag.isEmpty()?"发现新版本":"发现 "+tag;
+            case "upToDate" -> "已是最新";
+            default -> "v"+BuildConfig.VERSION_NAME+" · GitHub";
+        };
+    }
+    private String formatMb(long bytes){
+        return String.format(java.util.Locale.ROOT,"%.1f MB",Math.max(0L,bytes)/1048576.0);
+    }
+    private void openUpdateLink(String raw){
+        String target=UpdateCheck.isAllowedReleasePageUrl(raw)?raw:UpdateCheck.RELEASES_PAGE;
+        try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(target)).addCategory(Intent.CATEGORY_BROWSABLE));}
+        catch(ActivityNotFoundException missing){toast("没有找到系统浏览器");}
+    }
+    private void showUpdateDialog(boolean autoCheckIfIdle){
+        java.util.Map<String,Object> snap=AppUpdater.currentSnapshot(this);
+        if(autoCheckIfIdle && "idle".equals(snap.get("state"))){
+            AppUpdater.checkNow(this,null);
+            snap=AppUpdater.currentSnapshot(this);
+        }
+        if(dialog!=null)dialog.dismiss();
+        updateDialogOpen=true;
+        dialogTitle=label("在线更新",19,look.ink,true);
+        dialogTitle.setPadding(dp(24),dp(20),dp(24),dp(6));
+        ScrollView scroller=new ScrollView(this);
+        updateBody=box(false);
+        pad(updateBody,24,6);
+        scroller.addView(updateBody);
+        renderUpdateBody(snap);
+        dialog=new AlertDialog.Builder(this)
+            .setCustomTitle(dialogTitle)
+            .setView(scroller)
+            .setPositiveButton("关闭",null)
+            .create();
+        dialog.setOnDismissListener(closed->{
+            if(dialog==closed){dialog=null;dialogTitle=null;updateBody=null;updateDialogOpen=false;}
+        });
+        dialog.show();
+        styleDialog();
+    }
+    private void renderUpdateBody(java.util.Map<String,Object> snap){
+        if(updateBody==null)return;
+        updateBody.removeAllViews();
+        String s=String.valueOf(snap.get("state"));
+        String cur=String.valueOf(snap.get("currentVersion"));
+        String tag=String.valueOf(snap.get("tag"));
+        String notes=String.valueOf(snap.get("notes"));
+        String sha=String.valueOf(snap.get("sha256"));
+        String err=String.valueOf(snap.get("error"));
+        String url=String.valueOf(snap.get("releaseUrl"));
+        long dl=snap.get("downloadedBytes") instanceof Number n?n.longValue():0L;
+        long total=snap.get("totalBytes") instanceof Number n?n.longValue():0L;
+        add(updateBody,label("当前版本 v"+cur+(tag.isEmpty()||"upToDate".equals(s)?"":"  →  "+tag),14,look.text,false),0);
+        if("checking".equals(s)||"verifying".equals(s)){
+            add(updateBody,label("checking".equals(s)?"正在连接 GitHub 检查最新版本…":"正在校验 SHA-256 与安装包签名…",15,look.ink,false),12);
+            ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+            bar.setIndeterminate(true);bar.setIndeterminateTintList(ColorStateList.valueOf(look.primary));
+            add(updateBody,bar,12);
+        }else if("downloading".equals(s)){
+            int pct=total>0?(int)Math.min(100,dl*100/total):0;
+            add(updateBody,label("正在下载 "+tag+" · "+pct+"%（"+formatMb(dl)+" / "+formatMb(total)+"）",14,look.ink,true),12);
+            ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(100);bar.setIndeterminate(total<=0);bar.setProgress(pct);
+            bar.setProgressTintList(ColorStateList.valueOf(look.primary));
+            add(updateBody,bar,10);
+            button(updateBody,"取消下载",look.error,look.errorSurface,14,0,AppUpdater::cancelDownload);
+        }else if("available".equals(s)){
+            String meta="大小 "+formatMb(total)+(sha.length()>=12?" · SHA-256 "+sha.substring(0,12):"");
+            add(updateBody,label(meta,12,look.primary,true),10);
+            if(!notes.isEmpty()){
+                TextView body=label(notes.length()>1500?notes.substring(0,1500)+"…":notes,13,look.text,false);
+                body.setBackground(rectBorder(look.card,look.line,12));pad(body,12,10);
+                add(updateBody,body,10);
+            }
+            primary(updateBody,"下载更新",()->AppUpdater.startDownload(this));
+            button(updateBody,"浏览器打开发布页",look.primary,look.card,10,0,()->openUpdateLink(url));
+        }else if("ready".equals(s)){
+            add(updateBody,label("SHA-256 与签名证书校验已通过，可直接覆盖升级。",14,look.primary,true),12);
+            primary(updateBody,"立即安装",()->{
+                String r=AppUpdater.install(this);
+                if("permissionRequired".equals(r))toast("请先允许安装未知应用，返回后再次点击安装");
+                else if("missing".equals(r))toast("安装包缺失或已变更，请重新下载");
+                else if("error".equals(r))toast("无法打开系统安装器");
+            });
+            button(updateBody,"浏览器打开发布页",look.primary,look.card,10,0,()->openUpdateLink(url));
+        }else if("signatureMismatch".equals(s)){
+            String installed=String.valueOf(snap.get("installedCert"));
+            String candidate=String.valueOf(snap.get("apkCert"));
+            add(updateBody,label("签名证书与当前应用不一致，无法直接覆盖安装。\n\n当前签名："+installed+"\n新版签名："+candidate+"\n\n如需切换发行版，请先备份工作区数据。",13,look.error,false),12);
+            button(updateBody,"浏览器打开发布页",look.primary,look.card,12,0,()->openUpdateLink(url));
+        }else if("upToDate".equals(s)){
+            add(updateBody,label("当前已是最新版本。",15,look.primary,true),12);
+            button(updateBody,"重新检查",look.primary,look.card,12,0,()->AppUpdater.checkNow(this,null));
+        }else if("error".equals(s)){
+            add(updateBody,label(err.isEmpty()?"检查或下载更新失败。":err,14,look.error,false),12);
+            primary(updateBody,"重试检查",()->AppUpdater.checkNow(this,null));
+            button(updateBody,"浏览器打开发布页",look.primary,look.card,10,0,()->openUpdateLink(url));
+        }else{
+            add(updateBody,label("连接 GitHub 检查 Phanthy Pocket 官方发布。",14,look.text,false),12);
+            primary(updateBody,"检查更新",()->AppUpdater.checkNow(this,null));
+        }
+    }
+    private void updateBanner(LinearLayout root){
+        java.util.Map<String,Object> snap=AppUpdater.currentSnapshot(this);
+        String s=String.valueOf(snap.get("state"));
+        if(!"available".equals(s)&&!"downloading".equals(s)&&!"verifying".equals(s)&&!"ready".equals(s)&&!"signatureMismatch".equals(s))return;
+        boolean warn="signatureMismatch".equals(s);
+        LinearLayout card=panel(root,warn?look.errorSurface:look.card,14);
+        String title="ready".equals(s)?"新版本已下载待安装":
+            "downloading".equals(s)?"正在下载新版本…":
+            "verifying".equals(s)?"正在校验安装包…":
+            warn?"发现新版本（签名不一致）":"发现新版本 "+snap.get("tag");
+        LinearLayout row=box(true);
+        horizontal(row,icon(warn?R.drawable.desk_error:R.drawable.desk_cloud,warn?look.error:look.primary),20,20,0);
+        add(row,label(title,14,warn?look.error:look.primary,true),9);
+        horizontal(row,pill("查看",warn?look.error:look.primary,look.surface),WRAP,WRAP,6);
+        add(card,row,0);
+        card.setClickable(true);card.setFocusable(true);
+        card.setOnClickListener(v->showUpdateDialog(false));
+    }
     private void dashboard(LinearLayout root){
         String status=Host.status;
         feedback(root,status,problem(status));
+        updateBanner(root);
         LinearLayout card=panel(root,look.card,16);
         LinearLayout header=box(true);
         horizontal(header,icon(R.drawable.desk_folder,look.primary),22,22,0);
         add(header,label("本机工作区",18,look.ink,true),9);
-        if(!narrow())horizontal(header,label("Ubuntu 24.04",12,look.cardText,false),WRAP,WRAP,5);
+        if(!narrow())horizontal(header,pill("Ubuntu · tawcroot",look.primary,look.surface),WRAP,WRAP,6);
         add(card,header,0);
         String directory=getSharedPreferences("presentation",MODE_PRIVATE).getString("dir","/root/workspace");
         TextView path=label(directory,13,look.cardText,false);
@@ -376,6 +532,7 @@ public final class Desk extends Activity {
         actionRow(actions,R.drawable.desk_account,signed?"重新登录 PCL":"PCL 登录","浏览器授权",()->startTask("login"));
         actionRow(actions,R.drawable.desk_check,"离线检查","环境与版本",()->startTask("status"));
         actionRow(actions,R.drawable.desk_cloud,"模型目录","联网检查",()->startTask("models"));
+        actionRow(actions,R.drawable.desk_reload,"检查更新",updateBadgeText(AppUpdater.currentSnapshot(this)),()->showUpdateDialog(true));
     }
     private void sharedPanel(LinearLayout root){
         feedback(root,notice,notice!=null&&problem(notice));
@@ -602,6 +759,7 @@ public final class Desk extends Activity {
     }
     @Override protected void onDestroy(){
         if(Host.changed==observer)Host.changed=null;
+        AppUpdater.removeListener(updateListener);
         if(menu!=null)menu.dismiss();
         if(dialog!=null)dialog.dismiss();
         ++sequence;checks.shutdownNow();clearSecret();closeWeb();super.onDestroy();

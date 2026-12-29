@@ -11,8 +11,12 @@ with zipfile.ZipFile(apk) as z:
     assert len(set(z.namelist()))==len(z.namelist())
     assert z.testzip() is None
     assert not any(k.endswith(('.p12','.pass','.jks','credentials.json','.keystore')) for k in z.namelist())
-    for name in ['libapp.so','libflutter.so','libproot.so','libproot-loader.so','libandroid-shmem.so','libtalloc.so']:
-        assert 'lib/arm64-v8a/'+name in z.namelist()
+    names = set(z.namelist())
+    for name in ['libapp.so','libflutter.so','libtawcroot.so']:
+        assert 'lib/arm64-v8a/'+name in names, name
+    for legacy in ['libproot.so','libproot-loader.so','libandroid-shmem.so','libtalloc.so']:
+        assert 'lib/arm64-v8a/'+legacy not in names, legacy
+    assert 'assets/licenses/tawcroot-LICENSE.txt' in names
     assert z.read('assets/supervisor.cjs')==(root/'shared/pcl-variants.cjs').read_bytes()+b'\n'+(root/'supervisor.cjs').read_bytes()
     for src in ('app/web-choice.js','check.cjs','cli/pty.cjs','cli/install.cjs','cli/conversation.cjs'):
         assert (root/src).read_bytes()==z.read('assets/'+Path(src).name)

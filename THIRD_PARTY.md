@@ -15,13 +15,12 @@ Claude Code 和 Codex 的平台二进制文件由用户选择安装后从上游�
 
 ## Linux 运行环境
 
-- [公开版运行层清单](https://github.com/KouzakiUmi/Phanthy-Pocket/releases/latest/download/runtime-sources.json) · [DSH Go v1.8.2 基础系统与原生库](https://github.com/ccch1mneyyy/dsh-Go/releases/tag/v1.8.2) · [提取与验证](runtime/public_runtime.py) · [归档制作](runtime/prepare_runtime.py)
+- [公开版运行层清单](https://github.com/KouzakiUmi/Phanthy-Pocket/releases/latest/download/runtime-sources.json) · [DSH Go v1.8.2 基础系统](https://github.com/ccch1mneyyy/dsh-Go/releases/tag/v1.8.2) · [提取与验证](runtime/public_runtime.py) · [归档制作](runtime/prepare_runtime.py)
 - [Ubuntu Base 24.04](https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/) · [安装包中记录的软件包、源包及版本](third_party/ubuntu-packages.tsv) · [GCC 运行库说明](third_party/gcc-runtime-copyright.txt)
 - [Node.js 24.24.0](https://nodejs.org/dist/v24.24.0/) · [Node.js 许可](third_party/node-LICENSE.txt)
-- [Termux PRoot](https://github.com/termux/proot) · [PRoot 许可](third_party/proot-COPYING.txt) · [Termux 构建配方](https://github.com/termux/termux-packages/tree/master/packages/proot)
-- [libandroid-shmem](third_party/libandroid-shmem-copyright.txt) · [libtalloc](third_party/libtalloc-notice.txt)
+- [tawcroot (wmww/tawc)](https://github.com/wmww/tawc) · [MIT 许可](third_party/tawcroot-LICENSE.txt) · [构建配方](runtime/tawcroot/build.py)
 
-Android 原生库来自 Termux 的 ARM64 包。PRoot 的 libtalloc 依赖名和 libtalloc 自身的 SONAME 已适配 Android 的库文件命名规则。Ubuntu 清单根据随包系统中的 dpkg 状态文件生成，只列出登记的软件包。其他手动放置的文件参见运行层来源记录。
+`libtawcroot.so` 为无依赖静态 AArch64 二进制，通过 seccomp + SIGSYS 进行单进程路径转换（需要 Android 10 及以上），替代原先的多进程 PRoot。Ubuntu 清单根据随包系统中的 dpkg 状态文件生成，只列出登记的软件包。其他手动放置的文件参见运行层来源记录。
 
 ## Flutter 与字体
 

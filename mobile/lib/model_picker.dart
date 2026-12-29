@@ -56,6 +56,7 @@ class _ModelPickerState extends State<_ModelPicker> {
   final query = TextEditingController();
   final scroll = ScrollController();
   bool searching = false;
+  String? selectedFamily;
   late final Set<String> repeatedIds = () {
     final seen = <String>{};
     return {
@@ -80,12 +81,16 @@ class _ModelPickerState extends State<_ModelPicker> {
     redraw(() {
       searching = !searching;
       query.clear();
+      if (searching) selectedFamily = null;
     });
   }
 
   Future<void> sort(ModelOrder choice) async {
     if (order == choice) return;
-    redraw(() => order = choice);
+    redraw(() {
+      order = choice;
+      if (order != ModelOrder.family) selectedFamily = null;
+    });
     try {
       await widget.p.change('modelOrder', choice.name);
     } catch (_) {
@@ -293,15 +298,27 @@ class _ModelPickerState extends State<_ModelPicker> {
                 ),
                 if (capacity != null && capacity > 0) ...[
                   const SizedBox(width: 6),
+                  if ((row?['variants'] as List?)?.isNotEmpty == true) ...[
+                    Tooltip(
+                      message: '支持思考深度调节',
+                      child: Icon(
+                        Icons.psychology_outlined,
+                        size: 15,
+                        color: selected ? ink : cs.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                  ],
                   Tooltip(
                     message: '上下文 $capacity tokens',
-                    child: Text(
-                      _capacity(capacity),
-                      style: TextStyle(
-                        fontFamily: widget.p.mono,
-                        color: selected ? ink : cs.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
+                    child: PillBadge(
+                      label: _capacity(capacity),
+                      color: selected ? ink : cs.onSurfaceVariant,
+                      background: selected
+                          ? cs.surface.withValues(alpha: 0.7)
+                          : tokensOf(c).surfaceElevated,
+                      borderColor: tokensOf(c).hairline,
+                      mono: true,
                     ),
                   ),
                 ],
@@ -324,17 +341,28 @@ class _ModelPickerState extends State<_ModelPicker> {
   @override
   Widget build(BuildContext c) {
     final cs = colors(c), media = MediaQuery.of(c);
+    final ordered = orderModels(widget.models, order);
+    final families = <String>{
+      for (final m in ordered) modelFamily(m),
+    }.toList();
     final filter = query.text.trim().toLowerCase();
-    final models = orderModels(widget.models, order)
+    final activeFamily =
+        order == ModelOrder.family &&
+            !searching &&
+            families.contains(selectedFamily)
+        ? selectedFamily
+        : null;
+    final models = ordered
         .where(
           (m) =>
-              filter.isEmpty ||
-              [
-                modelLabel(m),
-                m['name'],
-                m['modelID'],
-                modelFamily(m),
-              ].any((v) => v.toString().toLowerCase().contains(filter)),
+              (activeFamily == null || modelFamily(m) == activeFamily) &&
+              (filter.isEmpty ||
+                  [
+                    modelLabel(m),
+                    m['name'],
+                    m['modelID'],
+                    modelFamily(m),
+                  ].any((v) => v.toString().toLowerCase().contains(filter))),
         )
         .toList();
     return Padding(
@@ -375,8 +403,38 @@ class _ModelPickerState extends State<_ModelPicker> {
                         ),
                         if (!tiny)
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(13, 2, 13, 12),
+                            padding: const EdgeInsets.fromLTRB(13, 2, 13, 10),
                             child: option(c, null, compact: compact),
+                          ),
+                        if (order == ModelOrder.family &&
+                            !searching &&
+                            !compact &&
+                            !tiny &&
+                            families.length > 2)
+                          SizedBox(
+                            height: 40,
+                            child: ListView(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.fromLTRB(13, 0, 13, 8),
+                              children: [
+                                for (final f in [null, ...families])
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: ChoiceChip(
+                                      key: ValueKey('family-${f ?? "all"}'),
+                                      selected: selectedFamily == f,
+                                      showCheckmark: false,
+                                      visualDensity: VisualDensity.compact,
+                                      label: Text(
+                                        f ?? '全部',
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
+                                      onSelected: (_) =>
+                                          redraw(() => selectedFamily = f),
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ),
                         const Divider(height: 1),
                       ],

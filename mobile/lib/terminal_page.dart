@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:xterm/xterm.dart';
+import 'theme_palettes.dart';
 
 part 'terminal_input.dart';
 
@@ -413,88 +414,137 @@ mixin TerminalControls<T extends TerminalScreen> on State<T> {
 
   Widget terminalKeys() {
     final colors = Theme.of(context).colorScheme;
+    final t = tokensOf(context);
     const arrows = {
       TerminalKey.arrowLeft: (Icons.arrow_back_rounded, '左移'),
       TerminalKey.arrowUp: (Icons.arrow_upward_rounded, '上移'),
       TerminalKey.arrowDown: (Icons.arrow_downward_rounded, '下移'),
       TerminalKey.arrowRight: (Icons.arrow_forward_rounded, '右移'),
     };
-    return Material(
-      color: colors.surfaceContainer,
-      child: Row(
-        children: [
-          ListenableBuilder(
-            listenable: _input.selection,
-            builder: (_, _) => _input.selection.selection == null
-                ? IconButton(
-                    tooltip: '显示键盘',
-                    icon: const Icon(Icons.keyboard_outlined),
-                    onPressed: _input.show,
-                  )
-                : IconButton.filledTonal(
-                    tooltip: '复制选区',
-                    icon: const Icon(Icons.copy_rounded),
-                    onPressed: _input.copy,
-                  ),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: '粘贴',
-                    icon: const Icon(Icons.content_paste_rounded, size: 20),
-                    onPressed: _input.paste,
-                  ),
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      backgroundColor: _ctrl ? colors.primaryContainer : null,
-                      foregroundColor: _ctrl ? colors.onPrimaryContainer : null,
-                    ),
-                    onPressed: () => setState(() => _ctrl = !_ctrl),
-                    child: Text(_ctrl ? 'Ctrl ✓' : 'Ctrl'),
-                  ),
-                  for (final item in const {
-                    'Esc': TerminalKey.escape,
-                    'Tab': TerminalKey.tab,
-                  }.entries)
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(48, 48),
+    Widget keycap(String label, VoidCallback onTap, {bool active = false}) =>
+        Padding(
+          padding: const EdgeInsets.only(right: 5),
+          child: Material(
+            color: active ? t.primarySoft : t.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+              side: BorderSide(
+                color: active ? t.primary.withValues(alpha: 0.5) : t.hairline,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onTap();
+              },
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 38, minHeight: 36),
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        fontFamily: _family,
+                        color: active ? t.onPrimarySoft : t.ink,
                       ),
-                      onPressed: () => _key(item.value),
-                      child: Text(item.key),
                     ),
-                  for (final entry in arrows.entries)
-                    IconButton(
-                      tooltip: entry.value.$2,
-                      onPressed: () => _key(entry.key),
-                      icon: Icon(entry.value.$1, size: 20),
-                    ),
-                  IconButton(
-                    tooltip: '中断 (Ctrl+C)',
-                    icon: const Icon(Icons.stop_circle_outlined, size: 21),
-                    onPressed: _input.interrupt,
                   ),
-                ],
+                ),
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-            child: FilledButton.icon(
-              onPressed: () => _input.enter(_EnterSource.button),
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                minimumSize: const Size(64, 44),
-              ),
-              icon: const Icon(Icons.keyboard_return_rounded, size: 18),
-              label: const Text('回车'),
+        );
+    void sendChar(String ch) {
+      _input.flush();
+      terminal.onOutput?.call(ch);
+    }
+
+    return Material(
+      color: t.codeHeaderBg,
+      shape: Border(top: BorderSide(color: t.hairline)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            ListenableBuilder(
+              listenable: _input.selection,
+              builder: (_, _) => _input.selection.selection == null
+                  ? IconButton(
+                      tooltip: '显示键盘',
+                      icon: const Icon(Icons.keyboard_outlined),
+                      onPressed: _input.show,
+                    )
+                  : IconButton.filledTonal(
+                      tooltip: '复制选区',
+                      icon: const Icon(Icons.copy_rounded),
+                      onPressed: _input.copy,
+                    ),
             ),
-          ),
-        ],
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: '粘贴',
+                      icon: const Icon(Icons.content_paste_rounded, size: 19),
+                      onPressed: _input.paste,
+                    ),
+                    keycap(
+                      _ctrl ? 'Ctrl ✓' : 'Ctrl',
+                      () => setState(() => _ctrl = !_ctrl),
+                      active: _ctrl,
+                    ),
+                    keycap('Esc', () => _key(TerminalKey.escape)),
+                    keycap('Tab', () => _key(TerminalKey.tab)),
+                    for (final ch in const ['/', '-', '|'])
+                      keycap(ch, () => sendChar(ch)),
+                    for (final entry in arrows.entries)
+                      IconButton(
+                        tooltip: entry.value.$2,
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          _key(entry.key);
+                        },
+                        icon: Icon(entry.value.$1, size: 19),
+                      ),
+                    IconButton(
+                      tooltip: '中断 (Ctrl+C)',
+                      icon: Icon(
+                        Icons.stop_circle_outlined,
+                        size: 20,
+                        color: colors.error,
+                      ),
+                      onPressed: _input.interrupt,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 4, right: 8),
+              child: FilledButton.icon(
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  _input.enter(_EnterSource.button);
+                },
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 11),
+                  minimumSize: const Size(60, 38),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                ),
+                icon: const Icon(Icons.keyboard_return_rounded, size: 17),
+                label: const Text('回车', style: TextStyle(fontSize: 13)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

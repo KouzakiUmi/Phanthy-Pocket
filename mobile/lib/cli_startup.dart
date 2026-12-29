@@ -202,50 +202,54 @@ class _StartupLogState extends State<_StartupLog> {
                         for (final (i, entry) in entries.indexed)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 10),
-                            child: Material(
-                              color: cs.surface,
-                              borderRadius: BorderRadius.circular(16),
-                              clipBehavior: Clip.antiAlias,
+                            child: HairlineCard(
+                              color: tokensOf(c).codeBg,
+                              borderColor: tokensOf(c).codeBorder,
+                              radius: 16,
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  Padding(
-                                    padding: const EdgeInsets.only(
-                                      left: 14,
-                                      right: 3,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            entry.$1,
-                                            style: TextStyle(
-                                              fontSize: 13,
-                                              fontFamily: widget.p.mono,
-                                              color: cs.primary,
-                                              fontWeight: FontWeight.w600,
+                                  ColoredBox(
+                                    color: tokensOf(c).codeHeaderBg,
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(
+                                        left: 14,
+                                        right: 3,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              entry.$1,
+                                              style: TextStyle(
+                                                fontSize: 12.5,
+                                                fontFamily: widget.p.mono,
+                                                color: cs.primary,
+                                                fontWeight: FontWeight.w700,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                        IconButton(
-                                          tooltip: '复制原文',
-                                          icon: const Icon(
-                                            Icons.copy_rounded,
-                                            size: 17,
+                                          IconButton(
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            tooltip: '复制原文',
+                                            icon: const Icon(
+                                              Icons.copy_rounded,
+                                              size: 17,
+                                            ),
+                                            onPressed: () =>
+                                                _copyValue(c, entry.$2),
                                           ),
-                                          onPressed: () =>
-                                              _copyValue(c, entry.$2),
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
                                   ),
+                                  Divider(
+                                    height: 1,
+                                    color: tokensOf(c).codeBorder,
+                                  ),
                                   Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      14,
-                                      0,
-                                      14,
-                                      14,
-                                    ),
+                                    padding: const EdgeInsets.all(14),
                                     child: SelectableText(
                                       entry.$2,
                                       key: ValueKey('startup-entry-$i'),

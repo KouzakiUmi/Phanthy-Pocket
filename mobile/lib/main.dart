@@ -1,9 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:gpt_markdown/gpt_markdown.dart';
 import 'appearance.dart';
+import 'theme_palettes.dart';
+import 'ui_kit.dart';
+import 'syntax_preview.dart';
 import 'follow_latest.dart';
 import 'engine.dart';
 import 'model_order.dart';
@@ -12,6 +17,7 @@ import 'message_tile.dart';
 import 'terminal_page.dart';
 import 'cli_page.dart';
 part 'settings.dart';
+part 'updater.dart';
 part 'workspace.dart';
 part 'session_host.dart';
 part 'notices.dart';
@@ -50,6 +56,7 @@ class Prefs extends ChangeNotifier {
       data = Map<String, String>.from(info['prefs'] ?? {}),
       password = info['password'] ?? '',
       port = info['port'] ?? 0 {
+    updater = _UpdateController(this, info['update']);
     if (port > 0)
       engine = Engine(
         port: port,
@@ -66,6 +73,7 @@ class Prefs extends ChangeNotifier {
   late final selections = _SelectionMemory(this);
   final recentErrors = <(String, String)>{};
   late final alerts = _TaskAlerts(this);
+  late final _UpdateController updater;
   final drafts = <(String, String?), TextEditingValue>{};
   Engine? engine;
   String get directory =>
@@ -73,6 +81,10 @@ class Prefs extends ChangeNotifier {
   String get ui => data['ui'] ?? 'Noto';
   String get mono => data['mono'] ?? 'Maple';
   String get theme => data['theme'] ?? 'system';
+  String get palette => data['palette'] ?? 'jade';
+  bool get haptics => yes('haptics', true);
+  bool get reduceMotion => yes('reduceMotion', false);
+  bool get autoCheckUpdate => yes('autoCheckUpdate', false);
   double get size =>
       (double.tryParse(data['size'] ?? '') ?? 16.0).clamp(14.0, 22.0);
   double get codeSize =>
@@ -93,6 +105,7 @@ class Prefs extends ChangeNotifier {
   @override
   void dispose() {
     alerts.stop();
+    updater.dispose();
     drafts.clear();
     engine?.close();
     super.dispose();
@@ -159,84 +172,12 @@ class Pocket extends StatelessWidget {
                 : Brightness.dark,
           );
 
-  ThemeData style(Brightness light) {
-    final dark = light == Brightness.dark;
-    var scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF087866),
-      brightness: light,
-    );
-    scheme = scheme.copyWith(
-      primary: dark ? const Color(0xFF80E6C9) : const Color(0xFF087866),
-      surface: dark ? const Color(0xff19272F) : Colors.white,
-      onSurface: dark ? const Color(0xffe6eef3) : const Color(0xff122439),
-      outlineVariant: dark ? const Color(0xff354851) : const Color(0xffe0e7eb),
-    );
-    final surface = dark ? const Color(0xff101a21) : const Color(0xfff4f6fa);
-    return ThemeData(
-      useMaterial3: true,
-      brightness: light,
-      colorScheme: scheme,
-      fontFamily: p.ui == 'system' ? null : p.ui,
-      fontFamilyFallback: p.ui == 'system' ? null : const ['Noto'],
-      scaffoldBackgroundColor: surface,
-      appBarTheme: AppBarTheme(
-        systemOverlayStyle: bars(light, surface),
-        backgroundColor: surface,
-        foregroundColor: scheme.onSurface,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: false,
-        titleTextStyle: TextStyle(
-          fontSize: 19,
-          fontFamily: p.ui == 'system' ? null : p.ui,
-          color: scheme.onSurface,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-      dividerTheme: DividerThemeData(color: scheme.outlineVariant, space: 1),
-      popupMenuTheme: PopupMenuThemeData(
-        color: scheme.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: scheme.outlineVariant),
-        ),
-      ),
-      bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: scheme.surface,
-        modalBackgroundColor: scheme.surface,
-        dragHandleColor: scheme.outlineVariant,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-        ),
-      ),
-      listTileTheme: const ListTileThemeData(
-        contentPadding: EdgeInsets.symmetric(horizontal: 16),
-        minVerticalPadding: 10,
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        height: 69,
-        backgroundColor: scheme.surface,
-        indicatorColor: scheme.primaryContainer,
-        elevation: 0,
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: scheme.surface,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15),
-          borderSide: BorderSide.none,
-        ),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(15),
-          ),
-        ),
-      ),
-    );
-  }
+  ThemeData style(Brightness light) => buildPocketTheme(
+    PocketPalette.fromName(p.palette),
+    light,
+    p.ui,
+    bars,
+  );
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -260,6 +201,7 @@ class Pocket extends StatelessWidget {
           value: bars(theme.brightness, theme.scaffoldBackgroundColor),
           child: MediaQuery(
             data: media.copyWith(
+              disableAnimations: p.reduceMotion || media.disableAnimations,
               textScaler: PocketTextScaler(media.textScaler, p.size),
             ),
             child: _NoticeLifecycle(p, child!),
@@ -339,21 +281,36 @@ class _Shell extends State<Shell> {
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
-        onDestinationSelected: (v) => setState(() => tab = v),
-        destinations: const [
-          NavigationDestination(
+        onDestinationSelected: (v) {
+          pocketHaptic(widget.p.haptics);
+          setState(() => tab = v);
+        },
+        destinations: [
+          const NavigationDestination(
             icon: Icon(Icons.folder_open_outlined),
             selectedIcon: Icon(Icons.folder_rounded),
             label: '工作区',
           ),
-          NavigationDestination(
+          const NavigationDestination(
             icon: Icon(Icons.person_outline),
             selectedIcon: Icon(Icons.person),
             label: '账号',
           ),
           NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
+            icon: ListenableBuilder(
+              listenable: widget.p.updater,
+              builder: (_, _) => Badge(
+                isLabelVisible: widget.p.updater.snapshot.hasActionableUpdate,
+                child: const Icon(Icons.settings_outlined),
+              ),
+            ),
+            selectedIcon: ListenableBuilder(
+              listenable: widget.p.updater,
+              builder: (_, _) => Badge(
+                isLabelVisible: widget.p.updater.snapshot.hasActionableUpdate,
+                child: const Icon(Icons.settings),
+              ),
+            ),
             label: '设置',
           ),
         ],
@@ -364,14 +321,12 @@ class _Shell extends State<Shell> {
 
 class Surface extends StatelessWidget {
   final Widget child;
-  const Surface({required this.child, super.key});
+  final Color? color;
+  final double radius;
+  const Surface({required this.child, this.color, this.radius = 20, super.key});
   @override
-  Widget build(BuildContext c) => Material(
-    color: colors(c).surface,
-    clipBehavior: Clip.antiAlias,
-    borderRadius: BorderRadius.circular(20),
-    child: child,
-  );
+  Widget build(BuildContext c) =>
+      HairlineCard(color: color, radius: radius, child: child);
 }
 
 Future<void> _openTerminal(

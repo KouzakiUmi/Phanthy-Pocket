@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+import 'theme_palettes.dart';
 
 /// Floating control for a vertical, reversed message list. The caller owns
 /// the controller and jumps to its minimum scroll extent in [onLatest].
@@ -112,6 +114,7 @@ class _FollowLatestState extends State<FollowLatest> {
 
   void _latest() {
     if (_jump.value == _Jump.hidden) return;
+    HapticFeedback.selectionClick();
     _pending = false;
     _jump.value = _Jump.hidden;
     widget.onLatest();
@@ -161,7 +164,7 @@ class _FollowLatestState extends State<FollowLatest> {
             builder: (context, state, _) {
               if (state == _Jump.hidden) return const SizedBox.shrink();
               final unread = state == _Jump.unread;
-              final colors = Theme.of(context).colorScheme;
+              final t = tokensOf(context);
               return Tooltip(
                 message: '回到最新消息',
                 child: ElevatedButton(
@@ -173,14 +176,10 @@ class _FollowLatestState extends State<FollowLatest> {
                       horizontal: unread ? 14 : 0,
                       vertical: 5,
                     ),
-                    backgroundColor: unread ? colors.primary : colors.surface,
-                    foregroundColor: unread
-                        ? colors.onPrimary
-                        : colors.onSurface,
+                    backgroundColor: unread ? t.primary : t.surface,
+                    foregroundColor: unread ? t.onPrimary : t.ink,
                     surfaceTintColor: Colors.transparent,
-                    side: unread
-                        ? null
-                        : BorderSide(color: colors.outlineVariant),
+                    side: unread ? null : BorderSide(color: t.hairline),
                     shape: const StadiumBorder(),
                     tapTargetSize: MaterialTapTargetSize.padded,
                     elevation: 3,

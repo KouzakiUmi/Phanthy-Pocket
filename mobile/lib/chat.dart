@@ -178,16 +178,25 @@ class _Chat extends State<Chat> with WidgetsBindingObserver {
   Widget effortButton(BuildContext c) {
     final label = Engine.effortLabels[effort];
     final compact = MediaQuery.sizeOf(c).width < 365;
+    final t = tokensOf(c);
     return Tooltip(
       message: '思考深度',
       child: TextButton.icon(
         key: const ValueKey('effort'),
         style: TextButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          minimumSize: const Size(44, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          minimumSize: const Size(38, 34),
+          backgroundColor: label != null ? t.primarySoft : t.surfaceElevated,
+          foregroundColor: label != null ? t.onPrimarySoft : t.ink,
+          shape: const StadiumBorder(),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
         onPressed: busy || sending || selecting ? null : pickEffort,
-        icon: const Icon(Icons.psychology_outlined, size: 19),
+        icon: Icon(
+          Icons.psychology_outlined,
+          size: 16,
+          color: label != null ? t.primary : t.inkMuted,
+        ),
         label: Text(
           label == null
               ? '思考'
@@ -196,6 +205,7 @@ class _Chat extends State<Chat> with WidgetsBindingObserver {
               : '思考 · ' + label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
         ),
       ),
     );
@@ -600,6 +610,7 @@ class _Chat extends State<Chat> with WidgetsBindingObserver {
   Future<void> sendText(String raw) async {
     final prefs = widget.p;
     final steering = busy;
+    pocketHaptic(prefs.haptics);
     setState(() {
       steerFeedback?.cancel();
       sending = true;
@@ -652,6 +663,7 @@ class _Chat extends State<Chat> with WidgetsBindingObserver {
 
   Future<void> abort() async {
     if (!busy || sending || stopping || webOpen || id == null) return;
+    pocketHaptic(widget.p.haptics, light: false);
     final cancelCommand = commandRunning;
     setState(() {
       stopping = true;
@@ -749,29 +761,66 @@ class _Chat extends State<Chat> with WidgetsBindingObserver {
         final kind = row['permission'] ?? '工具调用';
         final choice = await showDialog<String>(
           context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('权限请求'),
-            content: SingleChildScrollView(
-              child: SelectableText(
-                '$kind\n\n$patterns',
-                style: TextStyle(fontFamily: widget.p.mono),
+          builder: (ctx) {
+            final t = tokensOf(ctx);
+            return AlertDialog(
+              title: Row(
+                children: [
+                  Icon(Icons.shield_outlined, color: t.primary, size: 22),
+                  const SizedBox(width: 8),
+                  const Expanded(child: Text('权限请求')),
+                ],
               ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, 'reject'),
-                child: const Text('拒绝'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      displaySafe(kind.toString()),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: t.ink,
+                      ),
+                    ),
+                    if (patterns.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: t.codeBg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: t.codeBorder),
+                        ),
+                        child: SelectableText(
+                          displaySafe(patterns),
+                          style: TextStyle(
+                            fontFamily: widget.p.mono,
+                            fontSize: widget.p.codeSize,
+                            color: t.ink,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, 'always'),
-                child: const Text('持续允许…'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(ctx, 'once'),
-                child: const Text('仅此一次'),
-              ),
-            ],
-          ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, 'reject'),
+                  child: const Text('拒绝'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, 'always'),
+                  child: const Text('持续允许…'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, 'once'),
+                  child: const Text('仅此一次'),
+                ),
+              ],
+            );
+          },
         );
         if (choice == null || !mounted) return;
         if (choice == 'always') {
@@ -816,6 +865,7 @@ class _Chat extends State<Chat> with WidgetsBindingObserver {
   }
 
   Widget runningActions(BuildContext c) {
+    final t = tokensOf(c);
     final sent = steerFeedback?.isActive == true && notice == null;
     final status = stopping
         ? '正在停止…'
@@ -828,58 +878,101 @@ class _Chat extends State<Chat> with WidgetsBindingObserver {
         : sent
         ? '插话已提交'
         : retryLabel ?? currentStep() ?? '正在回复';
-    return Row(
-      children: [
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            status,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(c).textTheme.labelLarge?.copyWith(
-              color: sent ? colors(c).primary : colors(c).onSurfaceVariant,
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        children: [
+          const SizedBox(width: 6),
+          StatusDot(
+            color: sent
+                ? t.statusOk
+                : (permissions.isNotEmpty || questions.isNotEmpty)
+                ? t.statusWarn
+                : t.statusBusy,
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              status,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(c).textTheme.labelLarge?.copyWith(
+                color: sent ? t.primary : t.inkMuted,
+                fontSize: 13,
+              ),
             ),
           ),
-        ),
-        IconButton.outlined(
-          onPressed: stopping || sending ? null : abort,
-          tooltip: stopping ? '正在停止' : '停止生成',
-          icon: const Icon(Icons.stop_rounded),
-        ),
-        const SizedBox(width: 10),
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable: text,
-          builder: (context, draft, _) => FilledButton.icon(
-            onPressed: canSubmit && draft.text.trim().isNotEmpty
-                ? submit
-                : null,
-            icon: const Icon(Icons.subdirectory_arrow_right_rounded, size: 19),
-            label: const Text('插话'),
+          if (busy && !stopping) ...[
+            const SizedBox(width: 6),
+            LiveElapsedText(
+              style: TextStyle(color: t.inkMuted, fontSize: 12),
+            ),
+          ],
+          const Spacer(),
+          IconButton.outlined(
+            style: IconButton.styleFrom(
+              minimumSize: const Size(38, 38),
+              side: BorderSide(color: t.hairline),
+            ),
+            onPressed: stopping || sending ? null : abort,
+            tooltip: stopping ? '正在停止' : '停止生成',
+            icon: const Icon(Icons.stop_rounded, size: 19),
           ),
-        ),
-      ],
+          const SizedBox(width: 8),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: text,
+            builder: (context, draft, _) => FilledButton.icon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(48, 38),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                shape: const StadiumBorder(),
+              ),
+              onPressed: canSubmit && draft.text.trim().isNotEmpty
+                  ? submit
+                  : null,
+              icon: const Icon(Icons.subdirectory_arrow_right_rounded, size: 17),
+              label: const Text('插话', style: TextStyle(fontSize: 13)),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  Widget chip(String label, IconData icon, bool persona) => TextButton.icon(
-    onPressed: busy || sending || selecting || restoringChoice
-        ? null
-        : () => select(persona),
-    style: TextButton.styleFrom(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-    ),
-    icon: Icon(icon, size: 17),
-    label: Text(label, overflow: TextOverflow.ellipsis, maxLines: 1),
-  );
+  Widget chip(String label, IconData icon, bool persona) {
+    final t = tokensOf(context);
+    return TextButton.icon(
+      onPressed: busy || sending || selecting || restoringChoice
+          ? null
+          : () => select(persona),
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        minimumSize: const Size(38, 34),
+        backgroundColor: t.surfaceElevated,
+        foregroundColor: t.ink,
+        shape: const StadiumBorder(),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      icon: Icon(icon, size: 15, color: t.primary),
+      label: Text(
+        label,
+        overflow: TextOverflow.ellipsis,
+        maxLines: 1,
+        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+      ),
+    );
+  }
   @override
   Widget build(BuildContext c) {
-    final p = widget.p, cs = colors(c);
+    final p = widget.p, t = tokensOf(c);
     final font = Theme.of(c);
+    final dark = font.brightness == Brightness.dark;
     final alert = warning ?? notice;
     final need = permissions.isNotEmpty || questions.isNotEmpty;
     final permission =
         permissions.isNotEmpty &&
         !(focusedRequest?['requestType'] == 'question' && questions.isNotEmpty);
+    final wide = switchable && MediaQuery.sizeOf(c).width >= 760;
     final tight =
         MediaQuery.sizeOf(c).height - MediaQuery.viewInsetsOf(c).bottom < 390;
     final toolsReady =
@@ -889,10 +982,594 @@ class _Chat extends State<Chat> with WidgetsBindingObserver {
         !selecting &&
         !restoringChoice &&
         !responding;
+    final statusColor = need
+        ? t.statusWarn
+        : syncing
+        ? t.statusBusy
+        : busy
+        ? t.statusBusy
+        : t.statusOk;
+    String attentionPreview() {
+      if (permission) {
+        final rawPatterns = permissions.first['patterns'];
+        if (rawPatterns is List) {
+          final first = rawPatterns.whereType<String>().firstOrNull ?? '';
+          if (first.isNotEmpty) return displaySafe(first);
+        }
+        return displaySafe(
+          permissions.first['permission']?.toString() ?? '工具请求',
+        );
+      }
+      final qs = questions.first['questions'];
+      if (qs is List && qs.firstOrNull is Data) {
+        final q = (qs.first as Data)['question'];
+        if (q is String && q.trim().isNotEmpty) return displaySafe(q.trim());
+      }
+      return '有 ' + questions.length.toString() + ' 组问题，点按查看';
+    }
+
+    Widget constrain(Widget child) => wide
+        ? Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 840),
+              child: child,
+            ),
+          )
+        : child;
+
+    final pendingBubble =
+        busy &&
+            !stopping &&
+            retryLabel == null &&
+            rows.isNotEmpty &&
+            rows.last['info']?['role'] == 'user'
+        ? 1
+        : 0;
+    final chatColumn = Column(
+      children: [
+        if (!loaded ||
+            syncing ||
+            restoringChoice ||
+            sending ||
+            busy ||
+            stopping ||
+            (selecting && ModalRoute.of(c)?.isCurrent == true))
+          LinearProgressIndicator(
+            minHeight: 2,
+            backgroundColor: Colors.transparent,
+            color: t.primary,
+          ),
+        if (alert != null)
+          constrain(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
+              child: HairlineCard(
+                color: t.statusErr.withValues(alpha: 0.08),
+                borderColor: t.statusErr.withValues(alpha: 0.35),
+                radius: 14,
+                child: ListTile(
+                  dense: true,
+                  leading: Icon(
+                    Icons.error_outline_rounded,
+                    color: t.statusErr,
+                    size: 20,
+                  ),
+                  title: Text(
+                    alert,
+                    style: TextStyle(color: t.statusErr, fontSize: 13),
+                  ),
+                  trailing: IconButton(
+                    icon: Icon(Icons.refresh_rounded, color: t.statusErr),
+                    onPressed: () {
+                      setState(() => notice = null);
+                      if (id == null) {
+                        unawaited(initialPreferences());
+                      } else {
+                        unawaited(load());
+                      }
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        Expanded(
+          child: _SlashOverlay(
+            text: text,
+            focus: inputFocus,
+            enabled: !widget.sub && !busy && canSubmit,
+            commands: codeoEntries,
+            onPick: pickCodeo,
+            loading: readingCommands != null,
+            child: rows.isEmpty
+                ? loaded && !busy && !widget.sub && warning == null
+                      ? Center(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(18, 10, 18, 22),
+                            child: _StartMessage(
+                              dir: dir,
+                              controller: text,
+                              insert: (value) => putDraft(value, false),
+                            ),
+                          ),
+                        )
+                      : LayoutBuilder(
+                          builder: (context, box) => Center(
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.all(22),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Image.asset('brand.png', width: 46),
+                                  const SizedBox(height: 18),
+                                  Text(
+                                    loaded
+                                        ? (busy ? '正在处理…' : '暂无消息')
+                                        : '正在打开会话…',
+                                    style: font.textTheme.titleLarge,
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    dir,
+                                    style: TextStyle(
+                                      fontFamily: p.mono,
+                                      color: t.inkMuted,
+                                      fontSize: 13,
+                                    ),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        )
+                : Theme(
+                    data: font.copyWith(
+                      textTheme: font.textTheme.copyWith(
+                        bodyLarge: font.textTheme.bodyLarge?.copyWith(
+                          fontSize: 16,
+                        ),
+                        bodyMedium: font.textTheme.bodyMedium?.copyWith(
+                          fontSize: 15,
+                        ),
+                      ),
+                    ),
+                    child: FollowLatest(
+                      inputFocus: inputFocus,
+                      controller: scroll,
+                      revision: rows.last['info']?['id'],
+                      onLatest: () => bottom(),
+                      child: ListView.builder(
+                        controller: scroll,
+                        findChildIndexCallback: (key) {
+                          if (key is! ValueKey) return null;
+                          if (key.value == '__pending_thinking__') {
+                            return pendingBubble == 1 ? 0 : null;
+                          }
+                          final index = rows.lastIndexWhere(
+                            (r) => r['info']?['id'] == key.value,
+                          );
+                          return index < 0
+                              ? null
+                              : pendingBubble + rows.length - 1 - index;
+                        },
+                        reverse: true,
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.manual,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: wide ? 24 : 14,
+                          vertical: 10,
+                        ),
+                        itemCount:
+                            rows.length +
+                            pendingBubble +
+                            (cursor == null ? 0 : 1),
+                        itemBuilder: (c, i) {
+                          if (pendingBubble == 1 && i == 0) {
+                            return constrain(
+                              Padding(
+                                key: const ValueKey('__pending_thinking__'),
+                                padding: const EdgeInsets.only(
+                                  top: 6,
+                                  bottom: 4,
+                                ),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: HairlineCard(
+                                    color: t.thinkingBg,
+                                    radius: 14,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 8,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          StatusDot(
+                                            color: t.statusBusy,
+                                            size: 7,
+                                          ),
+                                          const SizedBox(width: 7),
+                                          Text(
+                                            '正在思考…',
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              color: t.inkMuted,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 7),
+                                          LiveElapsedText(
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: t.inkMuted,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
+                          final msgIndex = i - pendingBubble;
+                          if (msgIndex == rows.length)
+                            return Center(
+                              child: TextButton.icon(
+                                onPressed: paging ? null : earlier,
+                                icon: const Icon(Icons.history),
+                                label: Text(paging ? '读取中…' : '查看更早消息'),
+                              ),
+                            );
+                          final row = rows[rows.length - msgIndex - 1];
+                          return constrain(
+                            MessageTile(
+                              key: ValueKey(row['info']?['id'] ?? i),
+                              message: row,
+                              onOpenChild: openChild,
+                              onDraft: widget.sub ? null : putDraft,
+                              onFile: (path) => away(
+                                () => _filePreview(context, p, dir, path),
+                              ),
+                              onFork:
+                                  widget.sub ||
+                                      row['info']?['role'] != 'user' ||
+                                      row['info']?['id'] is! String
+                                  ? null
+                                  : () => _branch(row),
+                              mono: p.mono,
+                              codeSize: p.codeSize,
+                              showReasoning: p.yes('showReasoning'),
+                              wrap: p.yes('codeWrap', true),
+                              compact: p.yes('compact'),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+          ),
+        ),
+        if (need)
+          constrain(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+              child: HairlineCard(
+                color: t.primarySoft,
+                borderColor: t.primary.withValues(alpha: 0.55),
+                borderWidth: 1.4,
+                radius: 18,
+                child: InkWell(
+                  onTap:
+                      responding ||
+                          stopping ||
+                          (permission &&
+                              approvals.mayApprove(permissions.first, id))
+                      ? null
+                      : () {
+                          pocketHaptic(p.haptics);
+                          resolve(
+                            permission ? permissions.first : questions.first,
+                            permission,
+                          );
+                        },
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 11, 10, 11),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: t.primary.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          child: Icon(
+                            permission
+                                ? Icons.shield_outlined
+                                : Icons.question_answer_outlined,
+                            color: t.primary,
+                            size: 19,
+                          ),
+                        ),
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      permission ? '需要确认权限' : '有问题等你回答',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: t.onPrimarySoft,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  PillBadge(
+                                    label:
+                                        (permission
+                                                ? permissions.length
+                                                : questions.length)
+                                            .toString() +
+                                        ' 项',
+                                    color: t.primary,
+                                    background: t.surface,
+                                    borderColor: t.primary.withValues(
+                                      alpha: 0.3,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (!tight) ...[
+                                const SizedBox(height: 3),
+                                Text(
+                                  attentionPreview(),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: permission ? p.mono : null,
+                                    fontSize: 12,
+                                    color: t.onPrimarySoft.withValues(
+                                      alpha: 0.85,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right_rounded, color: t.primary),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (widget.sub)
+          constrain(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+              child: HairlineCard(
+                radius: 16,
+                child: ListTile(
+                  leading: Icon(Icons.account_tree_outlined, color: t.primary),
+                  title: Text(busy ? '子代理正在运行' : '子代理会话'),
+                  subtitle: const Text('查看执行过程 · 返回上级继续对话'),
+                  onTap: () => Navigator.maybePop(c),
+                  trailing: const Icon(Icons.subdirectory_arrow_left),
+                ),
+              ),
+            ),
+          )
+        else
+          constrain(
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                wide ? 20 : 12,
+                4,
+                wide ? 20 : 12,
+                10,
+              ),
+              child: ListenableBuilder(
+                listenable: inputFocus,
+                builder: (context, child) {
+                  final focused = inputFocus.hasFocus;
+                  return DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(22),
+                      boxShadow: dark
+                          ? null
+                          : [
+                              BoxShadow(
+                                color: focused
+                                    ? t.primary.withValues(alpha: 0.10)
+                                    : const Color(0x0E0F1D2C),
+                                blurRadius: focused ? 14 : 10,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                    ),
+                    child: Material(
+                      color: t.composerBg,
+                      clipBehavior: Clip.antiAlias,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(22),
+                        side: BorderSide(
+                          color: focused ? t.primary : t.composerBorder,
+                          width: focused ? 1.5 : 1.0,
+                        ),
+                      ),
+                      child: child,
+                    ),
+                  );
+                },
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 7),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextField(
+                        controller: text,
+                        focusNode: inputFocus,
+                        minLines: 1,
+                        maxLines:
+                            MediaQuery.sizeOf(c).height -
+                                    MediaQuery.viewInsetsOf(c).bottom <
+                                450
+                            ? 2
+                            : 6,
+                        textInputAction: p.yes('enter')
+                            ? TextInputAction.send
+                            : TextInputAction.newline,
+                        keyboardType: TextInputType.multiline,
+                        onChanged: detectCommand,
+                        onSubmitted: (_) {
+                          if (p.yes('enter')) submit();
+                        },
+                        style: const TextStyle(fontSize: 16),
+                        decoration: InputDecoration(
+                          filled: false,
+                          prefixIcon: busy
+                              ? null
+                              : IconButton(
+                                  tooltip: '斜杠命令',
+                                  onPressed: canSubmit ? commandsMenu : null,
+                                  icon: Text(
+                                    '/',
+                                    style: TextStyle(
+                                      fontFamily: p.mono,
+                                      color: t.primary,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 18,
+                                    ),
+                                  ),
+                                ),
+                          suffixIcon: _expandDraft(
+                            toolsReady
+                                ? () => away(() async {
+                                    await push<void>(
+                                      context,
+                                      _DraftEditor(text, dir),
+                                    );
+                                  })
+                                : null,
+                          ),
+                          hintText: need
+                              ? '可先写下补充内容'
+                              : busy
+                              ? '补充要求，下一步处理'
+                              : '输入消息',
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 11,
+                          ),
+                        ),
+                      ),
+                      if (busy || stopping)
+                        runningActions(c)
+                      else
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Builder(
+                                  builder: (ctx) {
+                                    final buttons = [
+                                      chip(
+                                        restoringChoice
+                                            ? '恢复模型…'
+                                            : model == null
+                                            ? (choiceUnavailable
+                                                  ? '请重选模型'
+                                                  : '自动选择')
+                                            : modelLabel(model!),
+                                        Icons.auto_awesome_outlined,
+                                        false,
+                                      ),
+                                      effortButton(c),
+                                      chip(
+                                        agent ?? '智能体',
+                                        Icons.person_outline,
+                                        true,
+                                      ),
+                                    ];
+                                    return tight
+                                        ? SingleChildScrollView(
+                                            scrollDirection: Axis.horizontal,
+                                            child: Row(
+                                              spacing: 6,
+                                              children: buttons,
+                                            ),
+                                          )
+                                        : Wrap(
+                                            spacing: 6,
+                                            runSpacing: 5,
+                                            crossAxisAlignment:
+                                                WrapCrossAlignment.center,
+                                            children: buttons,
+                                          );
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              ValueListenableBuilder<TextEditingValue>(
+                                valueListenable: text,
+                                builder: (_, v, _) {
+                                  final hasText = v.text.trim().isNotEmpty;
+                                  return IconButton.filled(
+                                    style: IconButton.styleFrom(
+                                      minimumSize: const Size(38, 38),
+                                      backgroundColor: hasText
+                                          ? t.primary
+                                          : t.surfaceElevated,
+                                      foregroundColor: hasText
+                                          ? t.onPrimary
+                                          : t.inkMuted,
+                                    ),
+                                    onPressed: canSubmit
+                                        ? () {
+                                            if (text.text.trim().isEmpty) {
+                                              inputFocus.requestFocus();
+                                              return;
+                                            }
+                                            submit();
+                                          }
+                                        : null,
+                                    tooltip: '发送',
+                                    icon: const Icon(
+                                      Icons.arrow_upward_rounded,
+                                      size: 20,
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+
     return Scaffold(
       key: shell,
-      drawer: drawerFor(c),
-      drawerEnableOpenDragGesture: canSwitch,
+      drawer: wide ? null : drawerFor(c),
+      drawerEnableOpenDragGesture: !wide && canSwitch,
       onDrawerChanged: panelChanged,
       appBar: AppBar(
         leading: Navigator.canPop(c) ? const BackButton() : null,
@@ -900,7 +1577,7 @@ class _Chat extends State<Chat> with WidgetsBindingObserver {
         leadingWidth: 44,
         titleSpacing: 4,
         toolbarHeight: (MediaQuery.textScalerOf(c).scale(37) + 12).clamp(
-          56.0,
+          54.0,
           104.0,
         ),
         title: Tooltip(
@@ -908,36 +1585,66 @@ class _Chat extends State<Chat> with WidgetsBindingObserver {
           child: InkWell(
             onTap: toolsReady ? (switchable ? showSessions : more) : null,
             borderRadius: BorderRadius.circular(10),
-            child: Row(
-              children: [
-                Flexible(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 16),
-                      ),
-                      Text(
-                        syncing
-                            ? '正在同步进度…'
-                            : (widget.sub ? '子代理 · ' : '') + leaf(dir),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: cs.onSurfaceVariant,
-                          fontWeight: FontWeight.normal,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                    ],
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            StatusDot(color: statusColor, size: 6.5),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                syncing
+                                    ? '正在同步进度…'
+                                    : busy
+                                    ? '处理中'
+                                    : (widget.sub ? '子代理 · ' : '') + leaf(dir),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: t.inkMuted,
+                                  fontWeight: FontWeight.normal,
+                                ),
+                              ),
+                            ),
+                            if (busy && !syncing) ...[
+                              const SizedBox(width: 5),
+                              LiveElapsedText(
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: t.inkMuted,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                if (switchable)
-                  const Icon(Icons.keyboard_arrow_down_rounded, size: 19),
-              ],
+                  if (switchable)
+                    Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 19,
+                      color: t.inkMuted,
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -965,354 +1672,35 @@ class _Chat extends State<Chat> with WidgetsBindingObserver {
         bottom: tight
             ? null
             : PreferredSize(
-                preferredSize: const Size.fromHeight(50),
-                child: sessionHeader(c),
+                preferredSize: const Size.fromHeight(41),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    sessionHeader(c),
+                    Divider(height: 1, color: t.hairline),
+                  ],
+                ),
               ),
       ),
       body: SafeArea(
         top: false,
-        child: Column(
-          children: [
-            if (!loaded ||
-                syncing ||
-                restoringChoice ||
-                sending ||
-                busy ||
-                stopping ||
-                (selecting && ModalRoute.of(c)?.isCurrent == true))
-              const LinearProgressIndicator(minHeight: 2),
-            if (alert != null)
-              Material(
-                color: cs.errorContainer,
-                child: ListTile(
-                  title: Text(
-                    alert,
-                    style: TextStyle(color: cs.onErrorContainer, fontSize: 13),
-                  ),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.refresh),
-                    onPressed: () {
-                      setState(() => notice = null);
-                      if (id == null) {
-                        unawaited(initialPreferences());
-                      } else {
-                        unawaited(load());
-                      }
-                    },
-                  ),
-                ),
-              ),
-            Expanded(
-              child: _SlashOverlay(
-                text: text,
-                focus: inputFocus,
-                enabled: !widget.sub && !busy && canSubmit,
-                commands: codeoEntries,
-                onPick: pickCodeo,
-                loading: readingCommands != null,
-                child: rows.isEmpty
-                    ? loaded && !busy && !widget.sub && warning == null
-                          ? Center(
-                              child: SingleChildScrollView(
-                                padding: const EdgeInsets.fromLTRB(
-                                  18,
-                                  10,
-                                  18,
-                                  22,
-                                ),
-                                child: _StartMessage(
-                                  dir: dir,
-                                  controller: text,
-                                  insert: (value) => putDraft(value, false),
-                                ),
-                              ),
-                            )
-                          : LayoutBuilder(
-                              builder: (context, box) => Center(
-                                child: SingleChildScrollView(
-                                  padding: const EdgeInsets.all(22),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Image.asset('brand.png', width: 46),
-                                      const SizedBox(height: 18),
-                                      Text(
-                                        loaded
-                                            ? (busy ? '正在处理…' : '暂无消息')
-                                            : '正在打开会话…',
-                                        style: font.textTheme.titleLarge,
-                                      ),
-                                      const SizedBox(height: 10),
-                                      Text(
-                                        dir,
-                                        style: TextStyle(
-                                          fontFamily: p.mono,
-                                          color: cs.onSurfaceVariant,
-                                          fontSize: 13,
-                                        ),
-                                        textAlign: TextAlign.center,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            )
-                    : Theme(
-                        data: font.copyWith(
-                          textTheme: font.textTheme.copyWith(
-                            bodyLarge: font.textTheme.bodyLarge?.copyWith(
-                              fontSize: 16,
-                            ),
-                            bodyMedium: font.textTheme.bodyMedium?.copyWith(
-                              fontSize: 15,
-                            ),
-                          ),
-                        ),
-                        child: FollowLatest(
-                          inputFocus: inputFocus,
-                          controller: scroll,
-                          revision: rows.last['info']?['id'],
-                          onLatest: () => bottom(),
-                          child: ListView.builder(
-                            controller: scroll,
-                            findChildIndexCallback: (key) {
-                              if (key is! ValueKey) return null;
-                              final index = rows.lastIndexWhere(
-                                (r) => r['info']?['id'] == key.value,
-                              );
-                              return index < 0 ? null : rows.length - 1 - index;
-                            },
-                            reverse: true,
-                            keyboardDismissBehavior:
-                                ScrollViewKeyboardDismissBehavior.manual,
-                            padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
-                            itemCount: rows.length + (cursor == null ? 0 : 1),
-                            itemBuilder: (c, i) {
-                              if (i == rows.length)
-                                return Center(
-                                  child: TextButton.icon(
-                                    onPressed: paging ? null : earlier,
-                                    icon: const Icon(Icons.history),
-                                    label: Text(paging ? '读取中…' : '查看更早消息'),
-                                  ),
-                                );
-                              final row = rows[rows.length - i - 1];
-                              return MessageTile(
-                                key: ValueKey(row['info']?['id'] ?? i),
-                                message: row,
-                                onOpenChild: openChild,
-                                onDraft: widget.sub ? null : putDraft,
-                                onFile: (path) => away(
-                                  () => _filePreview(context, p, dir, path),
-                                ),
-                                onFork:
-                                    widget.sub ||
-                                        row['info']?['role'] != 'user' ||
-                                        row['info']?['id'] is! String
-                                    ? null
-                                    : () => _branch(row),
-                                mono: p.mono,
-                                codeSize: p.codeSize,
-                                showReasoning: p.yes('showReasoning'),
-                                wrap: p.yes('codeWrap', true),
-                                compact: p.yes('compact'),
-                              );
-                            },
-                          ),
-                        ),
-                      ),
-              ),
-            ),
-            if (need)
-              Material(
-                color: cs.primaryContainer,
-                child: ListTile(
-                  leading: Icon(
-                    permission
-                        ? Icons.shield_outlined
-                        : Icons.question_answer_outlined,
-                  ),
-                  title: Text(permission ? '需要确认权限' : '有问题等你回答'),
-                  subtitle: tight
-                      ? null
-                      : Text(
-                          permission
-                              ? displaySafe(
-                                      permissions.first['permission']
-                                              ?.toString() ??
-                                          '工具请求',
-                                    ) +
-                                    ' · ' +
-                                    permissions.length.toString() +
-                                    ' 项'
-                              : '有 ' +
-                                    questions.length.toString() +
-                                    ' 组问题，点按查看',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap:
-                      responding ||
-                          stopping ||
-                          (permission &&
-                              approvals.mayApprove(permissions.first, id))
-                      ? null
-                      : () => resolve(
-                          permission ? permissions.first : questions.first,
-                          permission,
-                        ),
-                ),
-              ),
-            if (widget.sub)
-              Material(
-                color: cs.surface,
-                child: ListTile(
-                  leading: Icon(Icons.account_tree_outlined, color: cs.primary),
-                  title: Text(busy ? '子代理正在运行' : '子代理会话'),
-                  subtitle: const Text('查看执行过程 · 返回上级继续对话'),
-                  onTap: () => Navigator.maybePop(c),
-                  trailing: const Icon(Icons.subdirectory_arrow_left),
-                ),
-              )
-            else
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-                child: Surface(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
-                    child: Column(
-                      children: [
-                        TextField(
-                          controller: text,
-                          focusNode: inputFocus,
-                          minLines: 1,
-                          maxLines:
-                              MediaQuery.sizeOf(c).height -
-                                      MediaQuery.viewInsetsOf(c).bottom <
-                                  450
-                              ? 2
-                              : 6,
-                          textInputAction: p.yes('enter')
-                              ? TextInputAction.send
-                              : TextInputAction.newline,
-                          keyboardType: TextInputType.multiline,
-                          onChanged: detectCommand,
-                          onSubmitted: (_) {
-                            if (p.yes('enter')) submit();
-                          },
-                          style: const TextStyle(fontSize: 16),
-                          decoration: InputDecoration(
-                            prefixIcon: busy
-                                ? null
-                                : IconButton(
-                                    tooltip: '斜杠命令',
-                                    onPressed: canSubmit ? commandsMenu : null,
-                                    icon: Text(
-                                      '/',
-                                      style: TextStyle(
-                                        fontFamily: p.mono,
-                                        color: cs.primary,
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 18,
-                                      ),
-                                    ),
-                                  ),
-                            suffixIcon: _expandDraft(
-                              toolsReady
-                                  ? () => away(() async {
-                                      await push<void>(
-                                        context,
-                                        _DraftEditor(text, dir),
-                                      );
-                                    })
-                                  : null,
-                            ),
-                            hintText: need
-                                ? '可先写下补充内容'
-                                : busy
-                                ? '补充要求，下一步处理'
-                                : '输入消息',
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 12,
-                            ),
-                          ),
-                        ),
-                        if (busy || stopping)
-                          runningActions(c)
-                        else
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Builder(
-                                  builder: (ctx) {
-                                    final buttons = [
-                                      chip(
-                                        restoringChoice
-                                            ? '恢复模型…'
-                                            : model == null
-                                            ? (choiceUnavailable
-                                                  ? '请重选模型'
-                                                  : '自动选择')
-                                            : modelLabel(model!),
-                                        Icons.auto_awesome_outlined,
-                                        false,
-                                      ),
-                                      effortButton(c),
-                                      chip(
-                                        agent ?? '智能体',
-                                        Icons.person_outline,
-                                        true,
-                                      ),
-                                    ];
-                                    return tight
-                                        ? SingleChildScrollView(
-                                            scrollDirection: Axis.horizontal,
-                                            child: Row(children: buttons),
-                                          )
-                                        : Wrap(
-                                            crossAxisAlignment:
-                                                WrapCrossAlignment.center,
-                                            children: buttons,
-                                          );
-                                  },
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              ValueListenableBuilder<TextEditingValue>(
-                                valueListenable: text,
-                                builder: (_, v, _) => IconButton.filled(
-                                  style: IconButton.styleFrom(
-                                    backgroundColor: v.text.trim().isEmpty
-                                        ? cs.surfaceContainerHighest
-                                        : cs.primary,
-                                    foregroundColor: v.text.trim().isEmpty
-                                        ? cs.onSurfaceVariant
-                                        : cs.onPrimary,
-                                  ),
-                                  onPressed: canSubmit
-                                      ? () {
-                                          if (text.text.trim().isEmpty) {
-                                            inputFocus.requestFocus();
-                                            return;
-                                          }
-                                          submit();
-                                        }
-                                      : null,
-                                  tooltip: '发送',
-                                  icon: const Icon(Icons.arrow_upward_rounded),
-                                ),
-                              ),
-                            ],
-                          ),
-                      ],
+        child: wide
+            ? Row(
+                children: [
+                  SizedBox(
+                    width: 296,
+                    child: SessionPanel(
+                      p: p,
+                      dir: dir,
+                      currentId: id,
+                      onSelect: selectSession,
                     ),
                   ),
-                ),
-              ),
-          ],
-        ),
+                  VerticalDivider(width: 1, color: t.hairline),
+                  Expanded(child: chatColumn),
+                ],
+              )
+            : chatColumn,
       ),
     );
   }

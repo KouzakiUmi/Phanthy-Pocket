@@ -241,6 +241,7 @@ class _Workspace extends State<Workspace> with WidgetsBindingObserver {
     }
     final old = p.data['pinnedSessions'];
     savingPin = true;
+    pocketHaptic(p.haptics);
     try {
       await p.change('pinnedSessions', encoded);
       if (mounted) setState(() {});
@@ -480,7 +481,10 @@ class _Workspace extends State<Workspace> with WidgetsBindingObserver {
       ),
       body: RefreshIndicator(
         onRefresh: load,
-        child: CustomScrollView(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 860),
+            child: CustomScrollView(
           controller: scroll,
           physics: const AlwaysScrollableScrollPhysics(),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -492,29 +496,44 @@ class _Workspace extends State<Workspace> with WidgetsBindingObserver {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (showProject)
-                      Material(
-                        color: cs.surface,
-                        clipBehavior: Clip.antiAlias,
-                        borderRadius: BorderRadius.circular(20),
+                      HairlineCard(
+                        radius: 22,
                         child: Column(
                           children: [
                             Material(
-                              color: cs.panel,
+                              color: tokensOf(c).panel,
                               child: InkWell(
                                 onTap: choose,
                                 child: Padding(
                                   padding: const EdgeInsets.fromLTRB(
                                     16,
                                     14,
-                                    10,
+                                    12,
                                     13,
                                   ),
                                   child: Row(
                                     children: [
-                                      Image.asset(
-                                        'brand.png',
-                                        width: 32,
-                                        height: 32,
+                                      Container(
+                                        width: 40,
+                                        height: 40,
+                                        decoration: BoxDecoration(
+                                          color: cs.surface.withValues(
+                                            alpha: 0.72,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            13,
+                                          ),
+                                          border: Border.all(
+                                            color: tokensOf(c).hairline,
+                                          ),
+                                        ),
+                                        child: Center(
+                                          child: Image.asset(
+                                            'brand.png',
+                                            width: 28,
+                                            height: 28,
+                                          ),
+                                        ),
                                       ),
                                       const SizedBox(width: 12),
                                       Expanded(
@@ -522,51 +541,100 @@ class _Workspace extends State<Workspace> with WidgetsBindingObserver {
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
-                                            Text(
-                                              leaf(p.directory),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: Theme.of(c)
-                                                  .textTheme
-                                                  .titleMedium
-                                                  ?.copyWith(
-                                                    fontWeight: FontWeight.bold,
+                                            Row(
+                                              children: [
+                                                Flexible(
+                                                  child: Text(
+                                                    leaf(p.directory),
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: Theme.of(c)
+                                                        .textTheme
+                                                        .titleMedium
+                                                        ?.copyWith(
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                        ),
                                                   ),
+                                                ),
+                                                if (!small) ...[
+                                                  const SizedBox(width: 6),
+                                                  PillBadge(
+                                                    label: p.shared
+                                                        ? '共享'
+                                                        : 'tawcroot',
+                                                    color: cs.primary,
+                                                    background: cs.surface
+                                                        .withValues(
+                                                          alpha: 0.8,
+                                                        ),
+                                                    borderColor:
+                                                        tokensOf(c).hairline,
+                                                  ),
+                                                ],
+                                              ],
                                             ),
                                             const SizedBox(height: 3),
                                             Text(
-                                              (p.shared ? '共享' : '独立') +
-                                                  ' · ' +
-                                                  p.directory,
+                                              p.directory,
                                               maxLines: small ? 2 : 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
-                                                color: cs.panelDetail,
+                                                color: tokensOf(c).panelDetail,
+                                                fontFamily: p.mono,
                                                 fontSize: 12,
                                               ),
                                             ),
                                           ],
                                         ),
                                       ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        '切换',
-                                        style: TextStyle(
-                                          color: cs.primary,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
+                                      const SizedBox(width: 8),
+                                      DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          color: cs.surface.withValues(
+                                            alpha: 0.78,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                          border: Border.all(
+                                            color: tokensOf(c).hairline,
+                                          ),
                                         ),
-                                      ),
-                                      Icon(
-                                        Icons.unfold_more_rounded,
-                                        color: cs.primary,
-                                        size: 19,
+                                        child: Padding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                            9,
+                                            5,
+                                            4,
+                                            5,
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                '切换',
+                                                style: TextStyle(
+                                                  color: cs.primary,
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                              Icon(
+                                                Icons.unfold_more_rounded,
+                                                color: cs.primary,
+                                                size: 16,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
                                       ),
                                     ],
                                   ),
                                 ),
                               ),
                             ),
+                            Divider(height: 1, color: tokensOf(c).hairline),
                             Row(
                               children: [
                                 projectAction(
@@ -578,7 +646,7 @@ class _Workspace extends State<Workspace> with WidgetsBindingObserver {
                                   height: 18,
                                   child: VerticalDivider(
                                     width: 1,
-                                    color: cs.outlineVariant,
+                                    color: tokensOf(c).hairline,
                                   ),
                                 ),
                                 projectAction(
@@ -622,7 +690,10 @@ class _Workspace extends State<Workspace> with WidgetsBindingObserver {
                             padding: const EdgeInsets.symmetric(horizontal: 14),
                             minimumSize: const Size(52, 44),
                           ),
-                          onPressed: () => open(),
+                          onPressed: () {
+                            pocketHaptic(p.haptics);
+                            open();
+                          },
                           icon: const Icon(Icons.add_rounded, size: 20),
                           label: const Text('新会话'),
                         ),
@@ -687,7 +758,10 @@ class _Workspace extends State<Workspace> with WidgetsBindingObserver {
                                         ' ' +
                                         (counts[f] ?? 0).toString(),
                                   ),
-                                  onSelected: (_) => setState(() => filter = f),
+                                  onSelected: (_) {
+                                    pocketHaptic(p.haptics);
+                                    setState(() => filter = f);
+                                  },
                                 ),
                               ),
                           ],
@@ -706,9 +780,70 @@ class _Workspace extends State<Workspace> with WidgetsBindingObserver {
                         ),
                       ),
                     if (rows == null && error == null)
-                      const Padding(
-                        padding: EdgeInsets.all(16),
-                        child: LinearProgressIndicator(),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Column(
+                          children: [
+                            for (var sk = 0; sk < 3; sk++)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: HairlineCard(
+                                  radius: 18,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(14),
+                                    child: Row(
+                                      children: [
+                                        DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            color: tokensOf(c).surfaceElevated,
+                                            borderRadius: BorderRadius.circular(10),
+                                          ),
+                                          child: const SizedBox(
+                                            width: 30,
+                                            height: 30,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              DecoratedBox(
+                                                decoration: BoxDecoration(
+                                                  color: tokensOf(c)
+                                                      .surfaceElevated,
+                                                  borderRadius:
+                                                      BorderRadius.circular(6),
+                                                ),
+                                                child: const SizedBox(
+                                                  height: 13,
+                                                  width: 180,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 8),
+                                              DecoratedBox(
+                                                decoration: BoxDecoration(
+                                                  color: tokensOf(c)
+                                                      .surfaceElevated,
+                                                  borderRadius:
+                                                      BorderRadius.circular(5),
+                                                ),
+                                                child: const SizedBox(
+                                                  height: 10,
+                                                  width: 100,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       )
                     else if (rows != null && sections.isEmpty)
                       Padding(
@@ -790,37 +925,59 @@ class _Workspace extends State<Workspace> with WidgetsBindingObserver {
                     ].join(small ? ' · ' : '  ·  ');
                     final first = index == 0,
                         last = index + 1 == grouped[group]!.length;
+                    final t = tokensOf(ctx);
                     return Material(
                       key: ValueKey('row-' + id),
                       color: cs.surface,
                       clipBehavior: Clip.antiAlias,
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(first ? 18 : 0),
-                        bottom: Radius.circular(last ? 18 : 0),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(first ? 18 : 0),
+                          bottom: Radius.circular(last ? 18 : 0),
+                        ),
+                        side: BorderSide(
+                          color: group == _Group.attention
+                              ? t.statusWarn.withValues(alpha: 0.45)
+                              : t.hairline,
+                          width: group == _Group.attention ? 1.0 : 0.7,
+                        ),
                       ),
                       child: Column(
                         children: [
                           ListTile(
                             contentPadding: const EdgeInsets.only(
                               left: 14,
-                              right: 2,
+                              right: 4,
                             ),
                             minLeadingWidth: 20,
                             horizontalTitleGap: 12,
                             onTap: () => open(item),
                             onLongPress: () => sessionMenu(item),
-                            leading: Icon(
-                              marker?.icon ??
-                                  (pinned.contains(id)
-                                      ? Icons.push_pin_rounded
-                                      : draft(id)
-                                      ? Icons.edit_note_rounded
-                                      : Icons.chat_bubble_outline_rounded),
-                              color: marker == null && !pinned.contains(id)
-                                  ? cs.onSurfaceVariant
-                                  : color,
-                              size: 20,
-                            ),
+                            leading: marker != null
+                                ? Container(
+                                    width: 30,
+                                    height: 30,
+                                    decoration: BoxDecoration(
+                                      color: color.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Icon(
+                                      marker.icon,
+                                      color: color,
+                                      size: 17,
+                                    ),
+                                  )
+                                : Icon(
+                                    pinned.contains(id)
+                                        ? Icons.push_pin_rounded
+                                        : draft(id)
+                                        ? Icons.edit_note_rounded
+                                        : Icons.chat_bubble_outline_rounded,
+                                    color: pinned.contains(id)
+                                        ? color
+                                        : cs.onSurfaceVariant,
+                                    size: 20,
+                                  ),
                             title: Text(
                               item['title'] ?? '未命名会话',
                               maxLines: 2,
@@ -843,6 +1000,9 @@ class _Workspace extends State<Workspace> with WidgetsBindingObserver {
                                           ? color
                                           : cs.onSurfaceVariant,
                                       fontSize: 12,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
                                     ),
                                   ),
                             trailing: IconButton(
@@ -861,6 +1021,8 @@ class _Workspace extends State<Workspace> with WidgetsBindingObserver {
             ],
             const SliverToBoxAdapter(child: SizedBox(height: 16)),
           ],
+        ),
+          ),
         ),
       ),
     );

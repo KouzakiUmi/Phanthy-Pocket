@@ -287,7 +287,7 @@ void main() {
     await tap(t, find.text('main.dart'));
     expect(api.reads, [(_root, _projectFile)]);
     expect(find.text('项目文件 · 只读'), findsOneWidget);
-    expect(find.text('void main() {'), findsOneWidget);
+    expect(find.text('void main() {', findRichText: true), findsOneWidget);
     await snapshot(t, 'file-preview');
     await tap(t, find.text('查看项目差异'));
     expect(find.text('文件变更 · 补丁'), findsOneWidget);

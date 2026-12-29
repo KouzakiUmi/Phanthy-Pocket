@@ -26,8 +26,14 @@ public final class Space extends FlutterActivity {
     private CliBridge terminal;
     private WebPanel browser;
     private final ExecutorService checks=Executors.newSingleThreadExecutor();
+    private final AppUpdater.Listener updateListener = snapshot -> runOnUiThread(() -> {
+        MethodChannel active = channel;
+        if (active != null && !isFinishing() && !isDestroyed()) {
+            active.invokeMethod("updateState", snapshot);
+        }
+    });
     private static final Set<String> operations=new HashSet<>(Arrays.asList("login","logout","models","status","stop","web","home"));
-    private static final Set<String> preferences=new HashSet<>(Arrays.asList("ui","mono","theme","size","codeSize","compact","dir","remoteDir","showReasoning","enter","codeWrap","modelOrder","chatDefaults","modelSelections","pinnedSessions",TaskNotices.PREFERENCE));
+    private static final Set<String> preferences=new HashSet<>(Arrays.asList("ui","mono","theme","palette","haptics","reduceMotion","autoCheckUpdate","size","codeSize","compact","dir","remoteDir","showReasoning","enter","codeWrap","modelOrder","chatDefaults","modelSelections","pinnedSessions",TaskNotices.PREFERENCE));
     static void open(Activity source,LocalPage target,boolean shared,String tab) {
         pending=target;
         Intent go=new Intent(source,Space.class);
@@ -69,11 +75,14 @@ public final class Space extends FlutterActivity {
         String tab=getIntent().getStringExtra("tab");
         if(!shared && ("/claude".equals(tab)||"/codex".equals(tab))) terminal=new CliBridge(this,engine);
         channel=new MethodChannel(engine.getDartExecutor().getBinaryMessenger(),CHANNEL);
+        AppUpdater.addListener(updateListener);
         channel.setMethodCallHandler((call,result)->{
             switch(call.method){
                 case "init": {
                     Map<String,Object> data=new HashMap<>();
                     data.put("version",BuildConfig.VERSION_NAME);
+                    data.put("versionCode",BuildConfig.VERSION_CODE);
+                    data.put("update",AppUpdater.currentSnapshot(this));
                     data.put("tab",getIntent().getStringExtra("tab"));
                     data.put("prefs",prefs().getAll());
                     data.put("shared",shared);
@@ -84,6 +93,34 @@ public final class Space extends FlutterActivity {
                         data.put("password",page.password);
                     }
                     result.success(data);break;
+                }
+                case "updateState": {
+                    result.success(AppUpdater.currentSnapshot(this));
+                    break;
+                }
+                case "checkUpdate": {
+                    AppUpdater.checkNow(this, snap -> runOnUiThread(() -> {
+                        if (!isDestroyed()) result.success(snap);
+                    }));
+                    break;
+                }
+                case "downloadUpdate": {
+                    AppUpdater.startDownload(this);
+                    result.success(AppUpdater.currentSnapshot(this));
+                    break;
+                }
+                case "cancelUpdate": {
+                    AppUpdater.cancelDownload();
+                    result.success(AppUpdater.currentSnapshot(this));
+                    break;
+                }
+                case "installUpdate": {
+                    String status = AppUpdater.install(this);
+                    Map<String,Object> out = new HashMap<>();
+                    out.put("status", status);
+                    out.put("snapshot", AppUpdater.currentSnapshot(this));
+                    result.success(out);
+                    break;
                 }
                 case "save": {
                     String name=call.argument("key"),value=call.argument("value");
@@ -98,7 +135,7 @@ public final class Space extends FlutterActivity {
                         else {result.error("input","设置无效",null);break;}
                     }
                     prefs().edit().putString(name,value).apply();
-                    if("theme".equals(name))PocketAppearance.applyBars(this);
+                    if("theme".equals(name)||"palette".equals(name))PocketAppearance.applyBars(this);
                     result.success(null);break;
                 }
                 case "taskNotice": {
@@ -220,10 +257,12 @@ public final class Space extends FlutterActivity {
         }
     }
     @Override public void cleanUpFlutterEngine(FlutterEngine engine){
+        AppUpdater.removeListener(updateListener);
         closeWeb();
         if(terminal!=null){terminal.close();terminal=null;}
         if(channel!=null)channel.setMethodCallHandler(null);
+        channel=null;
         super.cleanUpFlutterEngine(engine);
     }
-    @Override protected void onDestroy(){checks.shutdown();page=null;super.onDestroy();}
+    @Override protected void onDestroy(){AppUpdater.removeListener(updateListener);checks.shutdown();page=null;super.onDestroy();}
 }

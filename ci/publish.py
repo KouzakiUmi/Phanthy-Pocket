@@ -54,7 +54,7 @@ def release_notes(repo, commit, run, cert, previous):
     details = change.read_text(encoding="utf8").strip() if change.is_file() else ""
     if previous and re.fullmatch("v" + SEMVER, previous):
         details += f"\n\n[查看代码变更]({url}/compare/{previous}...{commit})"
-    return f"""Android 8.0+ · ARM64 · 版本代码 {CURRENT.code}
+    return f"""Android 10+ · ARM64 · 版本代码 {CURRENT.code}
 
 安装请下载 **{CURRENT.apk}**。使用 DSH Go 或 Termux 共享环境时，请同时下载本页的 `pcl-share.sh` 和 `pcl-variants.cjs`。
 

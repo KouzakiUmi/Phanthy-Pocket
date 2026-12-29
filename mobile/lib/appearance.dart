@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'theme_palettes.dart';
 
 /// Keep Android's (potentially nonlinear) scaling on top of the Pocket base
 /// size. Code has its own base size and only needs the system scaler.
@@ -28,12 +29,9 @@ class PocketTextScaler extends TextScaler {
   }
 }
 
-/// Shared accent panel for the project, local account and type preview.
+/// Shared accent panel backed by the active Pocket palette.
 extension PocketPanels on ColorScheme {
-  Color get panel => brightness == Brightness.dark
-      ? const Color(0xff19353a)
-      : const Color(0xffe0f5ee);
-  Color get panelDetail => brightness == Brightness.dark
-      ? const Color(0xffbfd0df)
-      : const Color(0xff425f61);
+  Color get panel => PocketTokens.of(PocketPalette.jade, brightness).panel;
+  Color get panelDetail =>
+      PocketTokens.of(PocketPalette.jade, brightness).panelDetail;
 }

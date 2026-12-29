@@ -422,7 +422,7 @@ extension _SessionNavigation on _Chat {
   }
 
   Widget sessionHeader(BuildContext c) {
-    final cs = colors(c);
+    final t = tokensOf(c);
     final taskCount = rows.fold<int>(
       0,
       (n, row) =>
@@ -441,78 +441,89 @@ extension _SessionNavigation on _Chat {
       IconData icon,
       VoidCallback? click, {
       int count = 0,
-    }) => TextButton.icon(
-      style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        minimumSize: const Size(48, 40),
-        foregroundColor: count > 0 ? cs.primary : cs.onSurfaceVariant,
-      ),
-      onPressed: click,
-      icon: Icon(icon, size: 17),
-      label: Text(
-        label + (count > 0 ? ' ' + count.toString() : ''),
-        style: const TextStyle(fontSize: 13),
+    }) => Padding(
+      padding: const EdgeInsets.only(right: 4),
+      child: TextButton.icon(
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 9),
+          minimumSize: const Size(42, 30),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: const StadiumBorder(),
+          backgroundColor: count > 0 ? t.primarySoft : Colors.transparent,
+          foregroundColor: count > 0 ? t.onPrimarySoft : t.inkMuted,
+        ),
+        onPressed: click,
+        icon: Icon(icon, size: 15, color: count > 0 ? t.primary : t.inkMuted),
+        label: Text(
+          label + (count > 0 ? ' ' + count.toString() : ''),
+          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+        ),
       ),
     );
-    return Padding(
-      padding: const EdgeInsets.only(left: 8, right: 6, bottom: 2),
-      child: Row(
-        children: [
-          if (!widget.sub)
-            approvalButton(c)
-          else
-            link(
-              '返回上级',
-              Icons.subdirectory_arrow_left,
-              () => Navigator.maybePop(c),
-            ),
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  if (id != null) ...[
-                    link(
-                      '子代理',
-                      Icons.account_tree_outlined,
-                      () => openChild(null),
-                      count: taskCount,
-                    ),
-                    link('待办', Icons.checklist_rounded, showTodos),
-                    link(
-                      '变更',
-                      Icons.difference_outlined,
-                      () => away(() async {
-                        await _changes(context, widget.p, dir, rows);
-                      }),
-                      count: changeCount,
-                    ),
-                  ] else ...[
-                    link(
-                      '项目文件',
-                      Icons.folder_open,
-                      () => away(() async {
-                        await _browseProject(context, widget.p, dir);
-                      }),
-                    ),
-                    link(
-                      '本机终端',
-                      Icons.terminal,
-                      () => away(() async {
-                        await _openTerminal(context, widget.p, dir);
-                      }),
-                    ),
+    return SizedBox(
+      height: 40,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 10, right: 4),
+        child: Row(
+          children: [
+            if (!widget.sub)
+              approvalButton(c)
+            else
+              link(
+                '返回上级',
+                Icons.subdirectory_arrow_left,
+                () => Navigator.maybePop(c),
+              ),
+            const SizedBox(width: 4),
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    if (id != null) ...[
+                      link(
+                        '子代理',
+                        Icons.account_tree_outlined,
+                        () => openChild(null),
+                        count: taskCount,
+                      ),
+                      link('待办', Icons.checklist_rounded, showTodos),
+                      link(
+                        '变更',
+                        Icons.difference_outlined,
+                        () => away(() async {
+                          await _changes(context, widget.p, dir, rows);
+                        }),
+                        count: changeCount,
+                      ),
+                    ] else ...[
+                      link(
+                        '项目文件',
+                        Icons.folder_open,
+                        () => away(() async {
+                          await _browseProject(context, widget.p, dir);
+                        }),
+                      ),
+                      link(
+                        '本机终端',
+                        Icons.terminal,
+                        () => away(() async {
+                          await _openTerminal(context, widget.p, dir);
+                        }),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
-          ),
-          IconButton(
-            tooltip: '刷新',
-            icon: const Icon(Icons.refresh_rounded, size: 20),
-            onPressed: id == null || webOpen ? null : load,
-          ),
-        ],
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: '刷新',
+              icon: const Icon(Icons.refresh_rounded, size: 19),
+              onPressed: id == null || webOpen ? null : load,
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -331,13 +331,26 @@ class _SessionPanelState extends State<SessionPanel>
         : kind?.waiting == true
         ? cs.tertiary
         : cs.primary;
+    final t = tokensOf(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Material(
-        color: current ? cs.panel : cs.surface,
+        color: current ? t.panel : cs.surface,
         clipBehavior: Clip.antiAlias,
-        borderRadius: BorderRadius.circular(16),
-        child: ListTile(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(15),
+          side: BorderSide(
+            color: current ? t.primary.withValues(alpha: 0.4) : t.hairline,
+            width: current ? 1.1 : 0.8,
+          ),
+        ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: current
+                ? Border(left: BorderSide(color: t.primary, width: 3.5))
+                : null,
+          ),
+          child: ListTile(
           key: ValueKey(
             request == null
                 ? 'pick-' + id
@@ -393,6 +406,7 @@ class _SessionPanelState extends State<SessionPanel>
                         ? 'permission'
                         : 'question',
                   },
+          ),
           ),
         ),
       ),

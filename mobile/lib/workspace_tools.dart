@@ -210,88 +210,44 @@ class _ReadPageState<T extends Object> extends State<_ReadPage<T>> {
   );
 }
 
-String _countText(Data row) {
-  final plus = row['additions'] ?? row['added'],
-      minus = row['deletions'] ?? row['removed'];
-  return [
-    if (plus is num) '+' + plus.toString(),
-    if (minus is num) '−' + minus.toString(),
-  ].join('   ');
-}
-
 Widget _monoContent(
   BuildContext c,
   Prefs p,
   String value, {
   bool patch = false,
-}) {
-  if (value.isEmpty)
-    return const _PanelHint('没有可显示的文本。', icon: Icons.description_outlined);
-  final cs = colors(c);
-  final clipped = value.length > 240000;
-  final excerpt = clipped ? value.substring(0, 240000) : value;
-  final lines = excerpt.split('\n');
-  return SelectionArea(
-    child: ListView.builder(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 36),
-      itemCount: lines.length + (clipped ? 1 : 0),
-      itemBuilder: (ctx, i) {
-        if (i == lines.length)
-          return const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text('文本较长，仅预览前 24 万字符。顶部可复制全文。'),
-          );
-        final line = lines[i];
-        final add = patch && line.startsWith('+');
-        final remove = patch && line.startsWith('-');
-        final fg = add
-            ? cs.primary
-            : remove
-            ? cs.error
-            : patch && line.startsWith('@@')
-            ? cs.tertiary
-            : cs.onSurface;
-        final style = TextStyle(
-          fontFamily: p.mono,
-          fontSize: p.codeSize,
-          color: fg,
-          height: 1.52,
-        );
-        return ColoredBox(
-          color: add || remove ? fg.withValues(alpha: .09) : cs.surface,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 7),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (!patch)
-                  SelectionContainer.disabled(
-                    child: SizedBox(
-                      width: 46,
-                      child: Text(
-                        (i + 1).toString(),
-                        style: style.copyWith(
-                          color: cs.onSurfaceVariant,
-                          fontSize: p.codeSize * .8,
-                        ),
-                        textScaler: PocketTextScaler.code(ctx),
-                      ),
-                    ),
-                  ),
-                Expanded(
-                  child: Text(
-                    line.isEmpty ? ' ' : line,
-                    style: style,
-                    textScaler: PocketTextScaler.code(ctx),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+  String path = '',
+}) => SyntaxPreview(
+  content: value,
+  path: path,
+  mono: p.mono,
+  fontSize: p.codeSize,
+  patch: patch,
+);
+
+(IconData, Color) _fileStyle(String name, ColorScheme cs, PocketTokens t) {
+  final lower = name.toLowerCase();
+  final dot = lower.lastIndexOf('.');
+  final ext = dot >= 0 && dot < lower.length - 1 ? lower.substring(dot + 1) : '';
+  return switch (ext) {
+    'dart' => (Icons.flutter_dash_rounded, t.primary),
+    'js' || 'mjs' || 'cjs' || 'jsx' || 'ts' || 'tsx' => (
+      Icons.javascript_rounded,
+      const Color(0xFFB58000),
     ),
-  );
+    'py' => (Icons.code_rounded, const Color(0xFF3E6BA8)),
+    'java' || 'kt' || 'kts' => (Icons.coffee_outlined, const Color(0xFFB65336)),
+    'json' || 'yaml' || 'yml' || 'toml' => (
+      Icons.data_object_rounded,
+      t.thinkingAccent,
+    ),
+    'md' || 'txt' => (Icons.article_outlined, cs.onSurfaceVariant),
+    'sh' || 'bash' || 'zsh' => (Icons.terminal_rounded, t.statusOk),
+    'c' || 'h' || 'cpp' || 'hpp' || 'rs' || 'go' => (
+      Icons.memory_rounded,
+      t.primary,
+    ),
+    _ => (Icons.insert_drive_file_outlined, cs.onSurfaceVariant),
+  };
 }
 
 Future<void> _filePreview(
@@ -320,25 +276,92 @@ Future<void> _filePreview(
         final diff = row['diff'];
         return Column(
           children: [
-            ListTile(
-              title: SelectableText(
-                path,
-                style: TextStyle(fontFamily: p.mono, fontSize: 13),
-              ),
-              subtitle: Text(patch != null ? '文件变更 · 补丁' : '项目文件 · 只读'),
-              trailing: IconButton(
-                tooltip: patch != null ? '复制补丁' : '复制全文',
-                onPressed: () => _copyValue(ctx, value),
-                icon: const Icon(Icons.copy_rounded),
+            ColoredBox(
+              color: tokensOf(ctx).surface,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+                child: Row(
+                  children: [
+                    Builder(
+                      builder: (context) {
+                        final t = tokensOf(context);
+                        final (icon, iconColor) = patch != null
+                            ? (Icons.difference_outlined, t.primary)
+                            : _fileStyle(leaf(path), colors(context), t);
+                        return Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: iconColor.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: Icon(icon, size: 17, color: iconColor),
+                        );
+                      },
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SelectableText(
+                            path,
+                            maxLines: 2,
+                            style: TextStyle(fontFamily: p.mono, fontSize: 12.5),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            patch != null ? '文件变更 · 补丁' : '项目文件 · 只读',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: tokensOf(ctx).inkMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (patch == null && diff is String && diff.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 4),
+                        child: ActionChip(
+                          avatar: Icon(
+                            Icons.difference_outlined,
+                            size: 16,
+                            color: tokensOf(ctx).primary,
+                          ),
+                          label: const Text(
+                            '查看项目差异',
+                            style: TextStyle(fontSize: 12),
+                          ),
+                          backgroundColor: tokensOf(ctx).primarySoft,
+                          side: BorderSide(
+                            color: tokensOf(ctx).primary.withValues(alpha: 0.3),
+                          ),
+                          shape: const StadiumBorder(),
+                          onPressed: () =>
+                              _filePreview(ctx, p, dir, path, patch: diff),
+                        ),
+                      ),
+                    IconButton(
+                      tooltip: patch != null ? '复制补丁' : '复制全文',
+                      onPressed: () => _copyValue(ctx, value),
+                      icon: const Icon(Icons.copy_rounded, size: 19),
+                    ),
+                  ],
+                ),
               ),
             ),
-            if (patch == null && diff is String && diff.isNotEmpty)
-              TextButton.icon(
-                onPressed: () => _filePreview(ctx, p, dir, path, patch: diff),
-                icon: const Icon(Icons.difference_outlined),
-                label: const Text('查看项目差异'),
+            Divider(height: 1, color: tokensOf(ctx).hairline),
+            Expanded(
+              child: _monoContent(
+                ctx,
+                p,
+                value,
+                patch: patch != null,
+                path: path,
               ),
-            Expanded(child: _monoContent(ctx, p, value, patch: patch != null)),
+            ),
           ],
         );
       },
@@ -360,6 +383,9 @@ Future<void> _browseProject(
   String folder = '',
 ]) async {
   String filter = '';
+  final relativeParts = folder.isEmpty
+      ? const <String>[]
+      : folder.split('/').where((s) => s.isNotEmpty).toList();
   await push<void>(
     c,
     _ReadPage<List<Data>>(
@@ -367,6 +393,8 @@ Future<void> _browseProject(
       () => p.engine!.files(dir, folder),
       (ctx, list) => StatefulBuilder(
         builder: (context, rebuild) {
+          final t = tokensOf(context);
+          final cs = colors(context);
           final shown = list
               .where(
                 (f) => f['name'].toString().toLowerCase().contains(
@@ -376,6 +404,65 @@ Future<void> _browseProject(
               .toList();
           return Column(
             children: [
+              SizedBox(
+                height: 40,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  children: [
+                    Center(
+                      child: ActionChip(
+                        avatar: Icon(
+                          Icons.home_outlined,
+                          size: 16,
+                          color: relativeParts.isEmpty ? t.onPrimarySoft : t.primary,
+                        ),
+                        backgroundColor: relativeParts.isEmpty
+                            ? t.primarySoft
+                            : t.surface,
+                        label: Text(
+                          leaf(dir),
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        onPressed: relativeParts.isEmpty
+                            ? null
+                            : () {
+                                var count = 0;
+                                Navigator.of(context).popUntil((_) => count++ >= relativeParts.length);
+                              },
+                      ),
+                    ),
+                    for (int idx = 0; idx < relativeParts.length; idx++) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: Icon(
+                          Icons.chevron_right_rounded,
+                          size: 17,
+                          color: t.inkMuted,
+                        ),
+                      ),
+                      Center(
+                        child: ActionChip(
+                          backgroundColor: idx == relativeParts.length - 1
+                              ? t.primarySoft
+                              : t.surface,
+                          label: Text(
+                            relativeParts[idx],
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          onPressed: idx == relativeParts.length - 1
+                              ? null
+                              : () {
+                                  final pops = relativeParts.length - 1 - idx;
+                                  var count = 0;
+                                  Navigator.of(context).popUntil((_) => count++ >= pops);
+                                },
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
                 child: TextFormField(
@@ -384,20 +471,6 @@ Future<void> _browseProject(
                   decoration: const InputDecoration(
                     prefixIcon: Icon(Icons.search),
                     hintText: '筛选此目录',
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: SelectableText(
-                    folder.isEmpty ? dir : folder,
-                    style: TextStyle(
-                      fontFamily: p.mono,
-                      fontSize: 12,
-                      color: colors(context).onSurfaceVariant,
-                    ),
                   ),
                 ),
               ),
@@ -410,24 +483,22 @@ Future<void> _browseProject(
                         itemBuilder: (ctx, i) {
                           final item = shown[i],
                               isDir = item['type'] == 'directory';
+                          final name = item['name'] as String;
                           final path = item['path'] as String;
+                          final (fileIcon, fileColor) = isDir
+                              ? (Icons.folder_rounded, cs.primary)
+                              : _fileStyle(name, cs, t);
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 6),
                             child: Surface(
+                              radius: 15,
                               child: ListTile(
                                 title: Text(
-                                  item['name'],
+                                  name,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                 ),
-                                leading: Icon(
-                                  isDir
-                                      ? Icons.folder_rounded
-                                      : Icons.insert_drive_file_outlined,
-                                  color: isDir
-                                      ? colors(ctx).primary
-                                      : colors(ctx).onSurfaceVariant,
-                                ),
+                                leading: Icon(fileIcon, color: fileColor),
                                 trailing: isDir
                                     ? const Icon(Icons.chevron_right)
                                     : IconButton(
@@ -544,27 +615,33 @@ Widget _projectHeader(
                   const SizedBox(height: 9),
                 ],
                 Wrap(
-                  spacing: 16,
-                  runSpacing: 4,
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(
-                      files.length.toString() + ' 个文件',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    PillBadge(
+                      label: files.length.toString() + ' 个文件',
+                      color: tokensOf(c).ink,
+                      background: cs.surface,
+                      borderColor: tokensOf(c).hairline,
                     ),
                     if (files.isNotEmpty)
                       if (count('added', '+') case final added?)
-                        Text(
-                          added,
-                          style: TextStyle(
-                            color: cs.primary,
-                            fontFamily: p.mono,
-                          ),
+                        PillBadge(
+                          label: added,
+                          color: tokensOf(c).statusOk,
+                          background: tokensOf(c).statusOk.withValues(alpha: 0.12),
+                          borderColor: tokensOf(c).statusOk.withValues(alpha: 0.3),
+                          mono: true,
                         ),
                     if (files.isNotEmpty)
                       if (count('removed', '−') case final removed?)
-                        Text(
-                          removed,
-                          style: TextStyle(color: cs.error, fontFamily: p.mono),
+                        PillBadge(
+                          label: removed,
+                          color: tokensOf(c).statusErr,
+                          background: tokensOf(c).statusErr.withValues(alpha: 0.12),
+                          borderColor: tokensOf(c).statusErr.withValues(alpha: 0.3),
+                          mono: true,
                         ),
                   ],
                 ),
@@ -617,17 +694,71 @@ Widget _changeList(
         'deleted' => '删除',
         _ => '修改',
       };
+      final t = tokensOf(c);
+      final stateColor = switch (row['status']) {
+        'added' => t.statusOk,
+        'deleted' => t.statusErr,
+        _ => t.primary,
+      };
+      final plus = row['additions'] ?? row['added'];
+      final minus = row['deletions'] ?? row['removed'];
+      final deltaText = [
+        if (plus is num) '+$plus',
+        if (minus is num) '−$minus',
+      ].join('  ');
       return Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Surface(
+          radius: 16,
           child: ListTile(
-            leading: Icon(Icons.difference_outlined, color: colors(c).primary),
+            leading: Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: stateColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                Icons.difference_outlined,
+                color: stateColor,
+                size: 18,
+              ),
+            ),
             title: Text(
               path,
-              style: TextStyle(fontFamily: p.mono, fontSize: 14),
+              style: TextStyle(fontFamily: p.mono, fontSize: 13.5),
             ),
-            subtitle: Text(
-              [state, _countText(row), if (hasPatch) '补丁'].join('  '),
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  PillBadge(
+                    label: state,
+                    color: stateColor,
+                    background: stateColor.withValues(alpha: 0.12),
+                    borderColor: stateColor.withValues(alpha: 0.3),
+                  ),
+                  if (deltaText.isNotEmpty)
+                    Text(
+                      deltaText,
+                      style: TextStyle(
+                        fontFamily: p.mono,
+                        fontSize: 11.5,
+                        color: t.inkMuted,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  if (hasPatch)
+                    PillBadge(
+                      label: '补丁',
+                      color: t.inkMuted,
+                      background: t.surfaceElevated,
+                    ),
+                ],
+              ),
             ),
             onLongPress: () => _copyValue(c, path, '路径'),
             onTap: () => !hasPatch && row['status'] == 'deleted'

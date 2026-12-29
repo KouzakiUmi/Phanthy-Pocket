@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
@@ -8,6 +9,8 @@ import 'package:val_highlight/themes/light.dart' show lightTheme;
 import 'package:val_highlight_flutter/val_highlight_flutter.dart'
     show CodeStyles, Highlighter, LanguageRegistry, exactSpans;
 import 'appearance.dart';
+import 'theme_palettes.dart';
+import 'ui_kit.dart';
 
 part 'message_actions.dart';
 
@@ -512,6 +515,7 @@ class MessageTile extends StatelessWidget {
                 icon: Icons.lightbulb_outline_rounded,
                 title: '思考过程',
                 compact: compact,
+                reasoning: true,
                 content: (context) => _markdown(context, text, secondary: true),
               ),
             );
@@ -554,17 +558,17 @@ class MessageTile extends StatelessWidget {
       spacing: compact ? 4 : 7,
       children: blocks,
     );
+    final t = tokensOf(context);
     final content = user
         ? LayoutBuilder(
             builder: (context, bounds) => Align(
               alignment: Alignment.centerRight,
               child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: bounds.maxWidth * .89),
+                constraints: BoxConstraints(maxWidth: bounds.maxWidth * .88),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: theme.brightness == Brightness.dark
-                        ? const Color(0xff19463f)
-                        : const Color(0xffd7f5ec),
+                    color: t.userBubble,
+                    border: Border.all(color: t.userBubbleBorder, width: 0.9),
                     borderRadius: const BorderRadius.only(
                       topLeft: Radius.circular(20),
                       topRight: Radius.circular(20),
@@ -574,8 +578,8 @@ class MessageTile extends StatelessWidget {
                   ),
                   child: Padding(
                     padding: EdgeInsets.symmetric(
-                      horizontal: compact ? 12 : 14,
-                      vertical: compact ? 7 : 9,
+                      horizontal: compact ? 13 : 15,
+                      vertical: compact ? 8 : 10,
                     ),
                     child: body,
                   ),
@@ -879,6 +883,7 @@ class _Disclosure extends StatefulWidget {
     this.action,
     this.onExpand,
     this.grouped = false,
+    this.reasoning = false,
     this.tone,
     this.detail = '',
   });
@@ -889,6 +894,7 @@ class _Disclosure extends StatefulWidget {
   final VoidCallback? action;
   final ValueChanged<bool>? onExpand;
   final bool grouped;
+  final bool reasoning;
   final Color? tone;
   final WidgetBuilder content;
 
@@ -903,111 +909,148 @@ class _DisclosureState extends State<_Disclosure> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final t = tokensOf(context);
     final muted = colors.onSurfaceVariant;
-    return Material(
-      color: widget.grouped ? Colors.transparent : colors.surfaceContainerLow,
-      clipBehavior: widget.grouped ? Clip.none : Clip.antiAlias,
-      shape: widget.grouped
-          ? null
-          : RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(
-                color: colors.outlineVariant.withValues(alpha: .52),
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final bg = widget.grouped
+        ? Colors.transparent
+        : widget.reasoning
+        ? t.thinkingBg
+        : t.codeBg;
+    final inner = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          button: true,
+          expanded: open,
+          child: InkWell(
+            onTap: () {
+              setState(() => open = !open);
+              widget.onExpand?.call(open);
+            },
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: widget.compact ? 40 : 44,
               ),
-            ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            button: true,
-            expanded: open,
-            child: InkWell(
-              onTap: () {
-                setState(() => open = !open);
-                widget.onExpand?.call(open);
-              },
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: widget.compact ? 40 : 44,
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: widget.compact ? 5 : 7,
                 ),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: widget.compact ? 4 : 6,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(widget.icon, color: muted, size: 18),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              widget.title,
-                              style: theme.textTheme.labelLarge,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                child: Row(
+                  children: [
+                    Icon(
+                      widget.icon,
+                      color: widget.reasoning ? t.thinkingAccent : muted,
+                      size: 17,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.title,
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              fontSize: 13,
+                              color: widget.reasoning
+                                  ? t.thinkingAccent
+                                  : colors.onSurface,
                             ),
-                            if (widget.detail.isNotEmpty)
-                              Text(
-                                widget.detail,
-                                maxLines: open ? 4 : 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: muted,
-                                ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (widget.detail.isNotEmpty)
+                            Text(
+                              widget.detail,
+                              maxLines: open ? 4 : 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: muted,
                               ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (widget.status != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (widget.tone != null) ...[
+                              StatusDot(color: widget.tone!, size: 6),
+                              const SizedBox(width: 3),
+                            ],
+                            Text(
+                              widget.status!,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: widget.tone,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ],
                         ),
                       ),
-                      if (widget.status != null)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: Text(
-                            widget.status!,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: widget.tone,
-                            ),
-                          ),
-                        ),
-                      AnimatedRotation(
-                        turns: open ? .5 : 0,
-                        duration: const Duration(milliseconds: 150),
-                        child: Icon(
-                          Icons.expand_more_rounded,
-                          color: muted,
-                          size: 20,
-                        ),
+                    AnimatedRotation(
+                      turns: open ? .5 : 0,
+                      duration: Duration(milliseconds: reduced ? 0 : 150),
+                      child: Icon(
+                        Icons.expand_more_rounded,
+                        color: muted,
+                        size: 20,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
-          if (widget.action != null) ...[
-            Divider(
-              color: colors.outlineVariant.withValues(alpha: .65),
-              height: 1,
+        ),
+        if (widget.action != null) ...[
+          Divider(color: t.hairline, height: 1),
+          TextButton(
+            onPressed: widget.action,
+            child: const Row(
+              children: [
+                Expanded(child: Text('查看子代理')),
+                Icon(Icons.chevron_right_rounded, size: 20),
+              ],
             ),
-            TextButton(
-              onPressed: widget.action,
-              child: const Row(
-                children: [
-                  Expanded(child: Text('查看子代理')),
-                  Icon(Icons.chevron_right_rounded, size: 20),
-                ],
-              ),
-            ),
-          ],
-          if (open)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-              child: widget.content(context),
-            ),
+          ),
         ],
-      ),
+        AnimatedSize(
+          duration: Duration(milliseconds: reduced ? 0 : 180),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: open
+              ? Padding(
+                  padding: const EdgeInsets.fromLTRB(11, 2, 11, 11),
+                  child: widget.content(context),
+                )
+              : const SizedBox.shrink(),
+        ),
+      ],
+    );
+    return Material(
+      color: bg,
+      clipBehavior: widget.grouped ? Clip.none : Clip.antiAlias,
+      shape: widget.grouped
+          ? null
+          : RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(13),
+              side: BorderSide(color: widget.reasoning ? t.hairline : t.codeBorder),
+            ),
+      child: widget.reasoning
+          ? DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(color: t.thinkingAccent, width: 3),
+                ),
+              ),
+              child: inner,
+            )
+          : inner,
     );
   }
 }
@@ -1033,10 +1076,18 @@ class _Code extends StatefulWidget {
 class _CodeState extends State<_Code> {
   bool expanded = false;
   bool? localWrap;
+  bool copied = false;
+  Timer? _copiedTimer;
   static final _grammars = LanguageRegistry(allLanguages);
   static final _parser = Highlighter(registry: _grammars);
   (String, String, Brightness)? _cacheKey;
   TextSpan? _colors;
+
+  @override
+  void dispose() {
+    _copiedTimer?.cancel();
+    super.dispose();
+  }
 
   // Parse only closed fences and the visible slice. Cache at most one
   // highlighted preview per mounted block, never all intermediate deltas.
@@ -1143,47 +1194,51 @@ class _CodeState extends State<_Code> {
       if (end > 0 && (code.codeUnitAt(end - 1) & 0xfc00) == 0xd800) end--;
       shown = code.substring(0, end);
     }
+    final t = tokensOf(context);
     return Material(
       clipBehavior: Clip.antiAlias,
-      color: colors.surfaceContainerLow,
+      color: t.codeBg,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: colors.outlineVariant.withValues(alpha: .65)),
+        side: BorderSide(color: t.codeBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ColoredBox(
-            color: colors.surfaceContainerHighest.withValues(alpha: .6),
+            color: t.codeHeaderBg,
             child: Padding(
-              padding: const EdgeInsets.only(left: 13, right: 4),
+              padding: const EdgeInsets.only(left: 11, right: 4, top: 1, bottom: 1),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.code_rounded,
-                    color: colors.onSurfaceVariant,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      name,
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 1,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontFamily: widget.mono,
-                        color: colors.onSurfaceVariant,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: PillBadge(
+                            label: name,
+                            icon: Icons.code_rounded,
+                            color: t.inkMuted,
+                            background: t.surface,
+                            borderColor: t.codeBorder,
+                            mono: true,
+                          ),
+                        ),
+                        if (lines > 1) ...[
+                          const SizedBox(width: 6),
+                          Text(
+                            '$lines 行',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: t.inkMuted,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  if (lines > 1)
-                    Text(
-                      '$lines 行',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
                   IconButton(
                     tooltip: wrap ? '取消自动换行' : '自动换行',
                     visualDensity: VisualDensity.compact,
@@ -1193,14 +1248,29 @@ class _CodeState extends State<_Code> {
                   ),
                   IconButton(
                     tooltip: '复制代码',
-                    icon: const Icon(Icons.copy_rounded, size: 17),
+                    color: copied ? t.statusOk : colors.onSurfaceVariant,
+                    icon: Icon(
+                      copied ? Icons.check_rounded : Icons.copy_rounded,
+                      size: 17,
+                    ),
                     visualDensity: VisualDensity.compact,
-                    onPressed: () => _copyText(context, code, '代码'),
+                    onPressed: () {
+                      _copyText(context, code, '代码');
+                      _copiedTimer?.cancel();
+                      setState(() => copied = true);
+                      _copiedTimer = Timer(
+                        const Duration(milliseconds: 1400),
+                        () {
+                          if (mounted) setState(() => copied = false);
+                        },
+                      );
+                    },
                   ),
                 ],
               ),
             ),
           ),
+          Divider(height: 1, color: t.codeBorder),
           Padding(
             padding: EdgeInsets.all(widget.compact ? 10 : 14),
             child: _Lines(
@@ -1213,7 +1283,7 @@ class _CodeState extends State<_Code> {
             ),
           ),
           if (long) ...[
-            Divider(height: 1, color: colors.outlineVariant),
+            Divider(height: 1, color: t.codeBorder),
             TextButton.icon(
               onPressed: () => setState(() => expanded = !expanded),
               icon: Icon(

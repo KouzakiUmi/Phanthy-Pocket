@@ -99,13 +99,14 @@ class _SlashList extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final cs = colors(c);
+    final t = tokensOf(c);
     if (entries.isEmpty)
       return Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(18),
           child: Text(
             '当前会话没有匹配的命令',
-            style: TextStyle(color: cs.onSurfaceVariant),
+            style: TextStyle(color: t.inkMuted),
           ),
         ),
       );
@@ -115,12 +116,15 @@ class _SlashList extends StatelessWidget {
       shrinkWrap: dense,
       padding: EdgeInsets.symmetric(vertical: dense ? 4 : 8),
       itemCount: entries.length,
-      separatorBuilder: (_, _) => const Divider(indent: 44),
+      separatorBuilder: (_, _) => Divider(indent: 54, height: 1, color: t.hairline),
       itemBuilder: (ctx, i) {
         final e = entries[i];
         return InkWell(
           key: ValueKey('slash-' + e.name),
-          onTap: () => onPick(e),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onPick(e);
+          },
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 52),
             child: Padding(
@@ -132,7 +136,15 @@ class _SlashList extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  Icon(e.icon, size: 19, color: cs.primary),
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: t.primarySoft,
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: Icon(e.icon, size: 17, color: cs.primary),
+                  ),
                   const SizedBox(width: 11),
                   Expanded(
                     child: Column(
@@ -144,7 +156,8 @@ class _SlashList extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 15,
+                            fontFamily: 'Maple',
+                            fontSize: 14,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -157,7 +170,7 @@ class _SlashList extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12,
-                            color: cs.onSurfaceVariant,
+                            color: t.inkMuted,
                             height: 1.45,
                           ),
                         ),
@@ -168,21 +181,17 @@ class _SlashList extends StatelessWidget {
                   if (e.local)
                     Icon(
                       Icons.chevron_right_rounded,
-                      color: cs.onSurfaceVariant,
+                      color: t.inkMuted,
                       size: 19,
                     )
                   else
                     ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: dense ? 68 : 90),
-                      child: Text(
-                        e.source,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: cs.primary,
-                        ),
+                      constraints: BoxConstraints(maxWidth: dense ? 74 : 96),
+                      child: PillBadge(
+                        label: e.source,
+                        color: t.onPrimarySoft,
+                        background: t.primarySoft,
+                        borderColor: t.primary.withValues(alpha: 0.25),
                       ),
                     ),
                 ],
@@ -229,28 +238,54 @@ class _SlashOverlay extends StatelessWidget {
                 parsed.token.contains('/'))
               return const SizedBox.shrink();
             final entries = _filterCommands(commands, parsed.token);
-            final cs = colors(c);
+            final t = tokensOf(c);
             return Align(
               alignment: Alignment.bottomCenter,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 278),
+                  constraints: const BoxConstraints(maxHeight: 296),
                   child: Material(
                     key: const ValueKey('slash-palette'),
-                    color: cs.surface,
-                    elevation: 2,
-                    shadowColor: Colors.black12,
+                    color: t.surface,
+                    elevation: 4,
+                    shadowColor: Colors.black26,
                     clipBehavior: Clip.antiAlias,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18),
-                      side: BorderSide(color: cs.outlineVariant),
+                      side: BorderSide(color: t.hairline),
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (loading)
                           const LinearProgressIndicator(minHeight: 2),
+                        ColoredBox(
+                          color: t.codeHeaderBg,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(13, 6, 12, 6),
+                            child: Row(
+                              children: [
+                                Text(
+                                  '命令',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: t.inkMuted,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                PillBadge(
+                                  label: entries.length.toString(),
+                                  color: t.primary,
+                                  background: t.surface,
+                                  borderColor: t.hairline,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Divider(height: 1, color: t.hairline),
                         Flexible(
                           child: _SlashList(
                             entries,

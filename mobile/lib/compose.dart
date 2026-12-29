@@ -149,36 +149,48 @@ class _StartMessage extends StatelessWidget {
   final ValueChanged<String> insert;
   @override
   Widget build(BuildContext c) {
-    final cs = colors(c);
+    final t = tokensOf(c);
     final compact =
         MediaQuery.sizeOf(c).height - MediaQuery.viewInsetsOf(c).bottom < 500;
     Widget suggestion(IconData icon, String label, String value) => ActionChip(
-      avatar: Icon(icon, size: 17, color: cs.primary),
-      label: Text(label),
-      side: BorderSide(color: cs.outlineVariant),
-      backgroundColor: cs.surface,
+      avatar: Icon(icon, size: 17, color: t.primary),
+      label: Text(label, style: const TextStyle(fontWeight: FontWeight.w500)),
+      side: BorderSide(color: t.hairline),
+      backgroundColor: t.surface,
+      shape: const StadiumBorder(),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       onPressed: () => insert(value),
     );
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (!compact) ...[
-          Image.asset('brand.png', width: 42),
+          Container(
+            width: 62,
+            height: 62,
+            decoration: BoxDecoration(
+              color: t.panel,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: t.hairline),
+            ),
+            child: Center(child: Image.asset('brand.png', width: 38)),
+          ),
           const SizedBox(height: 16),
         ],
         Text(
           '开始新对话',
           style: Theme.of(
             c,
-          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
-        Text(
-          dir,
-          style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
+        PillBadge(
+          label: dir,
+          icon: Icons.folder_open_rounded,
+          color: t.inkMuted,
+          background: t.surface,
+          borderColor: t.hairline,
+          mono: true,
         ),
         if (!compact)
           ValueListenableBuilder<TextEditingValue>(
@@ -186,11 +198,11 @@ class _StartMessage extends StatelessWidget {
             builder: (_, draft, _) => draft.text.isNotEmpty
                 ? const SizedBox.shrink()
                 : Padding(
-                    padding: const EdgeInsets.only(top: 24),
+                    padding: const EdgeInsets.only(top: 22),
                     child: Wrap(
                       alignment: WrapAlignment.center,
                       spacing: 8,
-                      runSpacing: 5,
+                      runSpacing: 8,
                       children: [
                         suggestion(
                           Icons.account_tree_outlined,

@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'folder_picker.dart';
 import 'main.dart' show Prefs, AgentChat, Settings;
 import 'terminal_page.dart' show TerminalControls, TerminalScreen;
+import 'theme_palettes.dart';
+import 'ui_kit.dart';
 
 /// Uses the Android host's private PTY. It never transmits a shell command,
 /// stores terminal output or reads the user's PCL credentials.
@@ -390,62 +392,62 @@ class _CliPageState extends State<CliPage> with TerminalControls<CliPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: colors.surface,
-              border: Border.all(color: colors.outlineVariant),
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 14,
-                  runSpacing: 6,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.terminal, color: colors.primary),
-                        const SizedBox(width: 10),
-                        Text(
-                          '官方 PCL',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: colors.onSurface,
+          HairlineCard(
+            color: tokensOf(context).panel,
+            radius: 22,
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 6,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.terminal, color: colors.primary),
+                          const SizedBox(width: 8),
+                          Text(
+                            '官方 PCL',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: colors.onSurface,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      'Linux  ·  ARM64',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: colors.onSurfaceVariant,
+                        ],
                       ),
+                      PillBadge(
+                        label: 'tawcroot · ARM64',
+                        color: colors.primary,
+                        background: colors.surface,
+                        borderColor: tokensOf(context).hairline,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    _name,
+                    key: const ValueKey('agent-title'),
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: colors.primary,
                     ),
-                  ],
-                ),
-                const SizedBox(height: 22),
-                Text(
-                  _name,
-                  key: const ValueKey('agent-title'),
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: colors.primary,
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  missing
-                      ? '$_name  $version    ·    约 159 MB'
-                      : '移动对话  ·  工具进度与手动审批',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
+                  const SizedBox(height: 6),
+                  Text(
+                    missing
+                        ? '$_name  $version  ·  约 159 MB'
+                        : '移动对话  ·  工具进度与手动审批',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: tokensOf(context).panelDetail,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 20),

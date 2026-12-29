@@ -373,6 +373,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
 
   Future<void> transmit(String raw, Data frame) async {
     if (!canSubmit) return;
+    pocketHaptic(p.haptics);
     cancelSync();
     restorePending = false;
     final userId = 'user-' + (++round).toString();
@@ -427,6 +428,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
 
   Future<void> stopTurn() async {
     if (stopping || !busy || writing || ended) return;
+    pocketHaptic(p.haptics, light: false);
     cancelSync();
     setState(() => stopping = true);
     final ok = await write({'type': 'stop'});
@@ -776,15 +778,61 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
     );
   }
 
+  Widget _constrain(BuildContext c, Widget child) =>
+      MediaQuery.sizeOf(c).width >= 760
+      ? Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 840),
+            child: child,
+          ),
+        )
+      : child;
+
   Widget composer(BuildContext c) {
-    final cs = colors(c);
+    final t = tokensOf(c);
+    final dark = Theme.of(c).brightness == Brightness.dark;
     final low =
         MediaQuery.sizeOf(c).height - MediaQuery.viewInsetsOf(c).bottom < 420;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
-      child: Surface(
+    return _constrain(
+      c,
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+        child: ListenableBuilder(
+        listenable: focus,
+        builder: (context, child) {
+          final focused = focus.hasFocus;
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: dark
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: focused
+                            ? t.primary.withValues(alpha: 0.10)
+                            : const Color(0x0E0F1D2C),
+                        blurRadius: focused ? 14 : 10,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+            ),
+            child: Material(
+              color: t.composerBg,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
+                side: BorderSide(
+                  color: focused ? t.primary : t.composerBorder,
+                  width: focused ? 1.5 : 1.0,
+                ),
+              ),
+              child: child,
+            ),
+          );
+        },
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(6, 6, 8, 6),
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 7),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -805,7 +853,7 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                                       ? Icons.check_circle_outline_rounded
                                       : Icons.edit_note_rounded,
                                   size: 18,
-                                  color: cs.primary,
+                                  color: t.primary,
                                 ),
                                 const SizedBox(width: 7),
                                 Expanded(
@@ -819,13 +867,17 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                                         ? '未发送，草稿已保留。本轮结束后手动发送'
                                         : '草稿保留，本轮结束后手动发送',
                                     style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(color: cs.primary),
+                                        ?.copyWith(color: t.primary),
                                   ),
                                 ),
                                 if (canSteer &&
                                     steerDraft == null &&
                                     _parseSlash(value.text) == null)
                                   FilledButton.tonalIcon(
+                                    style: FilledButton.styleFrom(
+                                      minimumSize: const Size(48, 34),
+                                      shape: const StadiumBorder(),
+                                    ),
                                     onPressed: sendSteer,
                                     icon: const Icon(
                                       Icons.subdirectory_arrow_right_rounded,
@@ -865,7 +917,12 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                         if (p.yes('enter')) submit();
                       },
                       decoration: InputDecoration(
+                        filled: false,
                         hintText: busy ? '可先写下一条' : '输入消息',
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 11,
+                        ),
                         suffixIcon: _expandDraft(
                           writing || leaving
                               ? null
@@ -884,51 +941,93 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                   ),
                   if (busy)
                     IconButton.outlined(
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size(38, 38),
+                        side: BorderSide(color: t.hairline),
+                      ),
                       tooltip: '停止生成',
                       onPressed: stopping || writing ? null : stopTurn,
-                      icon: const Icon(Icons.stop_rounded),
+                      icon: const Icon(Icons.stop_rounded, size: 19),
                     )
                   else
                     ValueListenableBuilder<TextEditingValue>(
                       valueListenable: text,
-                      builder: (_, v, _) => IconButton.filled(
-                        tooltip: '发送',
-                        onPressed: canSubmit && v.text.trim().isNotEmpty
-                            ? submit
-                            : null,
-                        icon: const Icon(Icons.arrow_upward_rounded),
-                      ),
+                      builder: (_, v, _) {
+                        final hasText = v.text.trim().isNotEmpty;
+                        return IconButton.filled(
+                          style: IconButton.styleFrom(
+                            minimumSize: const Size(38, 38),
+                            backgroundColor: hasText
+                                ? t.primary
+                                : t.surfaceElevated,
+                            foregroundColor: hasText
+                                ? t.onPrimary
+                                : t.inkMuted,
+                          ),
+                          tooltip: '发送',
+                          onPressed: canSubmit && hasText ? submit : null,
+                          icon: const Icon(
+                            Icons.arrow_upward_rounded,
+                            size: 20,
+                          ),
+                        );
+                      },
                     ),
                 ],
               ),
-              if (!busy) controlBar(c),
+              if (!busy) Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: controlBar(c),
+              ),
             ],
           ),
         ),
+      ),
       ),
     );
   }
 
   Widget conversation(BuildContext c) {
-    final cs = colors(c);
+    final t = tokensOf(c);
+    final pendingBubble =
+        busy &&
+            !stopping &&
+            rows.isNotEmpty &&
+            rows.last['info']?['role'] == 'user'
+        ? 1
+        : 0;
     return Column(
       children: [
         if (!ended && (!ready || busy || resuming))
           const LinearProgressIndicator(minHeight: 2),
         if (warning != null)
-          Material(
-            color: cs.errorContainer,
-            child: ListTile(
-              title: Text(
-                warning!,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, color: cs.onErrorContainer),
-              ),
-              trailing: IconButton(
-                tooltip: '关闭提示',
-                icon: const Icon(Icons.close),
-                onPressed: () => setState(() => warning = null),
+          _constrain(
+            c,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
+              child: HairlineCard(
+                color: t.statusErr.withValues(alpha: 0.08),
+                borderColor: t.statusErr.withValues(alpha: 0.35),
+                radius: 14,
+                child: ListTile(
+                  dense: true,
+                  leading: Icon(
+                    Icons.error_outline_rounded,
+                    color: t.statusErr,
+                    size: 20,
+                  ),
+                  title: Text(
+                    warning!,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, color: t.statusErr),
+                  ),
+                  trailing: IconButton(
+                    tooltip: '关闭提示',
+                    icon: Icon(Icons.close_rounded, color: t.statusErr),
+                    onPressed: () => setState(() => warning = null),
+                  ),
+                ),
               ),
             ),
           ),
@@ -953,24 +1052,76 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                       padding: const EdgeInsets.all(14),
                       keyboardDismissBehavior:
                           ScrollViewKeyboardDismissBehavior.manual,
-                      itemCount: rows.length,
+                      itemCount: rows.length + pendingBubble,
                       findChildIndexCallback: (key) {
-                        final i = key is ValueKey<String>
-                            ? indices[key.value]
-                            : null;
-                        return i == null ? null : rows.length - i - 1;
+                        if (key is! ValueKey<String>) return null;
+                        if (key.value == '__pending_thinking__') {
+                          return pendingBubble == 1 ? 0 : null;
+                        }
+                        final i = indices[key.value];
+                        return i == null
+                            ? null
+                            : pendingBubble + rows.length - i - 1;
                       },
                       itemBuilder: (context, i) {
-                        final row = rows[rows.length - i - 1];
-                        return MessageTile(
-                          key: ValueKey<String>(row['info']['id']),
-                          message: row,
-                          mono: p.mono,
-                          codeSize: p.codeSize,
-                          showReasoning: false,
-                          wrap: p.yes('codeWrap', true),
-                          compact: p.yes('compact'),
-                          onDraft: draft,
+                        if (pendingBubble == 1 && i == 0) {
+                          return _constrain(
+                            context,
+                            Padding(
+                              key: const ValueKey('__pending_thinking__'),
+                              padding: const EdgeInsets.only(top: 6, bottom: 4),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: HairlineCard(
+                                  color: t.thinkingBg,
+                                  radius: 14,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 8,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        StatusDot(color: t.statusBusy, size: 7),
+                                        const SizedBox(width: 7),
+                                        Text(
+                                          '正在思考…',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            color: t.inkMuted,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 7),
+                                        LiveElapsedText(
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: t.inkMuted,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+                        final msgIndex = i - pendingBubble;
+                        final row = rows[rows.length - msgIndex - 1];
+                        return _constrain(
+                          context,
+                          MessageTile(
+                            key: ValueKey<String>(row['info']['id']),
+                            message: row,
+                            mono: p.mono,
+                            codeSize: p.codeSize,
+                            showReasoning: false,
+                            wrap: p.yes('codeWrap', true),
+                            compact: p.yes('compact'),
+                            onDraft: draft,
+                          ),
                         );
                       },
                     ),
@@ -978,23 +1129,110 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
           ),
         ),
         if (pending.isNotEmpty)
-          Material(
-            color: cs.primaryContainer,
-            child: ListTile(
-              leading: const Icon(Icons.shield_outlined),
-              title: Text(
-                pending.values.first['type'] == 'approval'
-                    ? '需要确认权限'
-                    : '有问题等你回答',
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: responding || stopping ? null : resolve,
+          _constrain(
+            c,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
+            child: Builder(
+              builder: (context) {
+                final t = tokensOf(context);
+                final first = pending.values.first;
+                final isApproval = first['type'] == 'approval';
+                final preview = displaySafe(
+                  (isApproval ? first['title'] : first['detail']) is String
+                      ? (isApproval ? first['title'] : first['detail'])
+                            as String
+                      : '',
+                );
+                return HairlineCard(
+                  color: t.primarySoft,
+                  borderColor: t.primary.withValues(alpha: 0.55),
+                  borderWidth: 1.4,
+                  radius: 18,
+                  child: InkWell(
+                    onTap: responding || stopping ? null : resolve,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 11, 10, 11),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: t.primary.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: Icon(
+                              isApproval
+                                  ? Icons.shield_outlined
+                                  : Icons.question_answer_outlined,
+                              color: t.primary,
+                              size: 19,
+                            ),
+                          ),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        isApproval ? '需要确认权限' : '有问题等你回答',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          color: t.onPrimarySoft,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    PillBadge(
+                                      label: '${pending.length} 项',
+                                      color: t.primary,
+                                      background: t.surface,
+                                      borderColor: t.primary.withValues(
+                                        alpha: 0.3,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (preview.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    preview,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: t.onPrimarySoft.withValues(
+                                        alpha: 0.85,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          Icon(Icons.chevron_right_rounded, color: t.primary),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
           ),
+          ),
         if (ended)
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: FilledButton(onPressed: back, child: const Text('返回项目选择')),
+          _constrain(
+            c,
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: FilledButton(onPressed: back, child: const Text('返回项目选择')),
+            ),
           )
         else
           composer(c),
@@ -1045,15 +1283,42 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 17),
                       ),
-                      Text(
-                        leaf(widget.dir) + ' · ' + status,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: cs.onSurfaceVariant,
-                          fontWeight: FontWeight.normal,
-                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          StatusDot(
+                            color: ended
+                                ? tokensOf(c).inkMuted
+                                : pending.isNotEmpty
+                                ? tokensOf(c).statusWarn
+                                : busy || !ready || resuming
+                                ? tokensOf(c).statusBusy
+                                : tokensOf(c).statusOk,
+                            size: 6.5,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              leaf(widget.dir) + ' · ' + status,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: cs.onSurfaceVariant,
+                                fontWeight: FontWeight.normal,
+                              ),
+                            ),
+                          ),
+                          if (busy && !ended && !stopping) ...[
+                            const SizedBox(width: 5),
+                            LiveElapsedText(
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ],
                   ),
@@ -1101,25 +1366,42 @@ class _AgentChatState extends State<AgentChat> with WidgetsBindingObserver {
                 if (collapsed) overview(c, status),
                 if (!collapsed && feedback != null)
                   Positioned(
-                    top: 4,
+                    top: 6,
                     left: 16,
                     right: 16,
                     child: IgnorePointer(
-                      child: Material(
-                        color: cs.inverseSurface,
-                        borderRadius: BorderRadius.circular(15),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 9,
-                            horizontal: 15,
-                          ),
-                          child: Text(
-                            feedback!,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: cs.onInverseSurface,
-                              fontSize: 13,
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: HairlineCard(
+                          color: tokensOf(c).ink,
+                          borderColor: tokensOf(c).hairline,
+                          radius: 999,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 8,
+                              horizontal: 14,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.info_outline_rounded,
+                                  size: 16,
+                                  color: tokensOf(c).paper,
+                                ),
+                                const SizedBox(width: 7),
+                                Flexible(
+                                  child: Text(
+                                    feedback!,
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: tokensOf(c).paper,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),

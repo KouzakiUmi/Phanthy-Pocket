@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'theme_palettes.dart';
 
 /// Browses paths in the connected Linux guest. Only the confirm button
 /// returns a path. Navigation never opens or creates a project.
@@ -121,9 +123,11 @@ class _FolderPickerState extends State<FolderPicker> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final t = tokensOf(context);
     return Scaffold(
+      backgroundColor: t.paper,
       appBar: AppBar(
-        backgroundColor: colors.surface,
+        backgroundColor: t.paper,
         leading: IconButton(
           tooltip: '取消',
           icon: const Icon(Icons.close_rounded),
@@ -145,10 +149,11 @@ class _FolderPickerState extends State<FolderPicker> {
         child: Column(
           children: [
             Material(
-              color: colors.surface,
+              color: t.paper,
+              shape: Border(bottom: BorderSide(color: t.hairline)),
               child: Column(
                 children: [
-                  _breadcrumbs(colors),
+                  _breadcrumbs(colors, t),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 8, 12),
                     child: Row(
@@ -164,10 +169,21 @@ class _FolderPickerState extends State<FolderPicker> {
                             decoration: InputDecoration(
                               hintText: '筛选当前目录',
                               filled: true,
-                              fillColor: colors.surfaceContainerLow,
+                              fillColor: t.surface,
                               border: OutlineInputBorder(
-                                borderSide: BorderSide.none,
-                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(color: t.hairline),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderSide: BorderSide(color: t.hairline),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderSide: BorderSide(
+                                  color: t.primary,
+                                  width: 1.4,
+                                ),
+                                borderRadius: BorderRadius.circular(14),
                               ),
                               prefixIcon: const Icon(Icons.search_rounded),
                               suffixIcon: _query.isEmpty
@@ -193,8 +209,10 @@ class _FolderPickerState extends State<FolderPicker> {
                             color: colors.primary,
                           ),
                           icon: const Icon(Icons.visibility_off_outlined),
-                          onPressed: () =>
-                              setState(() => _showHidden = !_showHidden),
+                          onPressed: () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _showHidden = !_showHidden);
+                          },
                         ),
                       ],
                     ),
@@ -202,15 +220,15 @@ class _FolderPickerState extends State<FolderPicker> {
                 ],
               ),
             ),
-            Expanded(child: _contents(colors)),
+            Expanded(child: _contents(colors, t)),
           ],
         ),
       ),
-      bottomNavigationBar: _selection(colors),
+      bottomNavigationBar: _selection(colors, t),
     );
   }
 
-  Widget _breadcrumbs(ColorScheme colors) {
+  Widget _breadcrumbs(ColorScheme colors, PocketTokens t) {
     final parts = _directory.split('/').where((s) => s.isNotEmpty).toList();
     final paths = <String>['/'];
     for (final segment in parts) {
@@ -228,7 +246,7 @@ class _FolderPickerState extends State<FolderPicker> {
         ),
         SizedBox(
           height: 20,
-          child: VerticalDivider(width: 10, color: colors.outlineVariant),
+          child: VerticalDivider(width: 10, color: t.hairline),
         ),
         Expanded(
           child: SingleChildScrollView(
@@ -241,23 +259,40 @@ class _FolderPickerState extends State<FolderPicker> {
                   if (path != '/')
                     Icon(
                       Icons.chevron_right_rounded,
-                      size: 18,
-                      color: colors.outline,
+                      size: 16,
+                      color: t.inkMuted,
                     ),
-                  TextButton(
-                    key: ValueKey('crumb:$path'),
-                    onPressed: path == _directory ? null : () => _open(path),
-                    style: TextButton.styleFrom(
-                      disabledForegroundColor: colors.onSurface,
-                      minimumSize: const Size(44, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                    ),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 180),
-                      child: Text(
-                        path == '/' ? '根目录' : _leaf(path),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: TextButton(
+                      key: ValueKey('crumb:$path'),
+                      onPressed: path == _directory ? null : () => _open(path),
+                      style: TextButton.styleFrom(
+                        backgroundColor: path == _directory
+                            ? t.primarySoft
+                            : t.surface,
+                        foregroundColor: t.primary,
+                        disabledForegroundColor: t.onPrimarySoft,
+                        side: BorderSide(
+                          color: path == _directory
+                              ? t.primary.withValues(alpha: 0.3)
+                              : t.hairline,
+                        ),
+                        shape: const StadiumBorder(),
+                        minimumSize: const Size(44, 34),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 180),
+                        child: Text(
+                          path == '/' ? '根目录' : _leaf(path),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -270,7 +305,7 @@ class _FolderPickerState extends State<FolderPicker> {
     );
   }
 
-  Widget _contents(ColorScheme colors) {
+  Widget _contents(ColorScheme colors, PocketTokens t) {
     final folders = _folders;
     if (_failed) {
       return _message(
@@ -319,34 +354,53 @@ class _FolderPickerState extends State<FolderPicker> {
     return ListView.builder(
       key: ValueKey('children:$_directory'),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       itemCount: visible.length,
       itemBuilder: (context, index) {
         final path = visible[index];
-        const rounded = Radius.circular(16);
+        const rounded = Radius.circular(18);
         return Material(
-          color: colors.surface,
+          color: t.surface,
           clipBehavior: Clip.antiAlias,
-          borderRadius: BorderRadius.vertical(
-            top: index == 0 ? rounded : Radius.zero,
-            bottom: index == visible.length - 1 ? rounded : Radius.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(
+              top: index == 0 ? rounded : Radius.zero,
+              bottom: index == visible.length - 1 ? rounded : Radius.zero,
+            ),
+            side: BorderSide(color: t.hairline, width: 0.7),
           ),
           child: Column(
             children: [
-              if (index != 0) const Divider(indent: 60, height: 1),
+              if (index != 0) Divider(indent: 62, height: 1, color: t.hairline),
               ListTile(
                 key: ValueKey('folder:$path'),
-                leading: Icon(Icons.folder_rounded, color: colors.primary),
+                leading: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: t.primarySoft,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(
+                    Icons.folder_rounded,
+                    color: colors.primary,
+                    size: 19,
+                  ),
+                ),
                 title: Text(
                   _leaf(path),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w500),
                 ),
                 trailing: Icon(
                   Icons.chevron_right_rounded,
-                  color: colors.onSurfaceVariant,
+                  color: t.inkMuted,
                 ),
-                onTap: () => _open(path),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  _open(path);
+                },
               ),
             ],
           ),
@@ -390,10 +444,11 @@ class _FolderPickerState extends State<FolderPicker> {
     );
   }
 
-  Widget _selection(ColorScheme colors) {
+  Widget _selection(ColorScheme colors, PocketTokens t) {
     final text = Theme.of(context).textTheme;
     return Material(
-      color: colors.surface,
+      color: t.surface,
+      shape: Border(top: BorderSide(color: t.hairline)),
       child: SafeArea(
         top: false,
         child: Padding(
@@ -407,9 +462,7 @@ class _FolderPickerState extends State<FolderPicker> {
                   children: [
                     Text(
                       '当前目录',
-                      style: text.labelMedium?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
+                      style: text.labelMedium?.copyWith(color: t.inkMuted),
                     ),
                     const SizedBox(height: 2),
                     Tooltip(
@@ -417,7 +470,10 @@ class _FolderPickerState extends State<FolderPicker> {
                       child: Text(
                         _directory,
                         key: const ValueKey('folder-selection'),
-                        style: text.titleSmall,
+                        style: text.titleSmall?.copyWith(
+                          fontFamily: 'Maple',
+                          fontSize: 13,
+                        ),
                         textDirection: TextDirection.ltr,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -435,7 +491,10 @@ class _FolderPickerState extends State<FolderPicker> {
                 ),
                 onPressed: _folders == null
                     ? null
-                    : () => Navigator.of(context).pop<String>(_directory),
+                    : () {
+                        HapticFeedback.selectionClick();
+                        Navigator.of(context).pop<String>(_directory);
+                      },
                 child: const Text('选择此目录'),
               ),
             ],

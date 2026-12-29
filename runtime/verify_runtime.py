@@ -20,7 +20,8 @@ import subprocess
 import tarfile
 import tempfile
 from zipfile import ZipFile
-from prepare_runtime import HERE, DEFAULT_STAGE, ABI, LIBS, digest, require
+from prepare_runtime import HERE, DEFAULT_STAGE, ABI, digest, require
+from tawcroot.build import audit_artifact as audit_tawcroot
 
 
 def elf(blob):
@@ -239,7 +240,8 @@ def java_test(archives, jar):
         source = base / "Check.java"
         source.write_text(CHECKER, encoding="utf-8")
         subprocess.run(["javac", "-encoding", "UTF-8", "--release", "17", "-classpath", jar, "-d", base,
-                        HERE / "Guest.java", HERE.parent / "tests/GuestCodeoTest.java", source], check=True)
+                        HERE / "Guest.java", HERE / "TawcrootSupport.java",
+                        HERE.parent / "tests/GuestCodeoTest.java", source], check=True)
         subprocess.run(["java", "-cp", str(base) + os.pathsep + str(jar),
                         "io.github.kouzakiumi.pcldesk.GuestCodeoTest"], check=True)
         mock = [base / "plain.apk", base / "enhanced.apk"]
@@ -279,8 +281,15 @@ if __name__ == "__main__":
     if not opts.runtime_only:
         inputs.append(assets / "agents.tar.gz")
         inputs.append(assets / "codeo.tar.gz")
-    for lib, sha in LIBS.items():
-        require(digest(opts.stage / "lib" / ABI / lib) == sha, lib + " differs from the pinned input")
+    tawc_lib = opts.stage / "lib" / ABI / "libtawcroot.so"
+    tawc_manifest_path = assets / "licenses/tawcroot-manifest.json"
+    tawc_license = assets / "licenses/tawcroot-LICENSE.txt"
+    require(tawc_lib.is_file(), "Missing libtawcroot.so")
+    require(tawc_license.is_file() and tawc_license.stat().st_size > 0, "Missing tawcroot-LICENSE.txt")
+    tawc_audit = audit_tawcroot(tawc_lib)
+    tawc_manifest = json.loads(tawc_manifest_path.read_text(encoding="utf-8"))
+    require(tawc_manifest["artifact"]["sha256"] == tawc_audit["sha256"], "tawcroot checksum differs from manifest")
+    require(tawc_manifest["licenseSha256"] == digest(tawc_license), "tawcroot license checksum differs")
     info = json.loads((assets / "licenses/runtime-sources.json").read_bytes())
     require(info["sha256"] == digest(inputs[0]), "Runtime checksum differs")
     java_test(inputs, opts.android_jar)

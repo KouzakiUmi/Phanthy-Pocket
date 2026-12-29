@@ -2,6 +2,8 @@
 /build/
 /stage/
 /local-signing/
+/runtime/.cache/
+/runtime/.work/
 /packages/cache/
 /codeo/cache/
 /codeo/npm-home/

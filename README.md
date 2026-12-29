@@ -14,7 +14,7 @@
 
 ## 第一次使用
 
-1. 在 **Android 8.0 及以上、ARM64** 设备上安装 [Release](https://github.com/KouzakiUmi/Phanthy-Pocket/releases/latest) 中的 APK。首次展开 Linux 环境需要额外空间。**公开版与个人测试版使用不同的签名，部分设备无法直接覆盖安装。请保留原应用，先备份项目和数据。**
+1. 在 **Android 10 及以上、ARM64** 设备上安装 [Release](https://github.com/KouzakiUmi/Phanthy-Pocket/releases/latest) 中的 APK。首次展开 Linux 环境需要额外空间。**公开版与个人测试版使用不同的签名，部分设备无法直接覆盖安装。请保留原应用，先备份项目和数据。**
 2. 打开应用，选择「独立运行」和「离线检查」。应用会在自己的私有目录中展开 Ubuntu、Node.js、PCL 与 Codeo。这个模式不需要 Root、Termux 或 DSH Go。
 3. 通过 PCL 登录，选择项目目录，再启动工作区。新项目可以放在 `/root/workspace`。Claude Code 与 Codex 首次使用时会单独提示下载相应的官方 Linux ARM64 安装包。
 4. 点输入栏的模型名或键入 `/` 查看能力。对话中的命令和工具可能修改项目，发送前请核对当前目录和权限。
@@ -53,6 +53,6 @@
 
 [提交问题](https://github.com/KouzakiUmi/Phanthy-Pocket/issues) 时请说明手机系统、应用版本、使用的程序、复现步骤和实际表现。请勿上传登录凭据、配对串、私有项目内容或完整配置。
 
-- [Flutter 界面](mobile/lib) · [Android 启动器](app) · [PRoot 运行环境](runtime) · [CLI 适配](cli) · [测试](tests)
+- [Flutter 界面](mobile/lib) · [Android 启动器](app) · [tawcroot 运行环境](runtime) · [CLI 适配](cli) · [测试](tests)
 - [第三方组件、字体和许可说明](THIRD_PARTY.md)
 - 工作区与移动交互参考了 [DSH Go](https://github.com/ccch1mneyyy/dsh-Go) 和 [cccodroid](https://github.com/greyoak111/cccodroid)。

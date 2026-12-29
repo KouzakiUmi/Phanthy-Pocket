@@ -243,11 +243,17 @@ class _SettingsState extends State<Settings> {
               'Codeo 工作区设置 项目 新会话默认值 默认模型 默认智能体 默认思考深度 模型排序 提供商 服务器 快捷键 网页 模型目录 provider',
             ) ||
             _Catalog.values.any((e) => matches(e.keywords)));
-    final appearances = matches('主题 配色 外观 深色 浅色 跟随系统 暗色 亮色 夜间');
+    final appearances = matches(
+      '主题 配色 外观 深色 浅色 跟随系统 暗色 亮色 夜间 青瓷 雾蓝 陶土 暮紫 逐月 皮肤 palette theme',
+    );
     final fonts = matches('外观 界面字体 字体与字号 界面与对话 代码与终端字体 等宽 大小 Maple Noto 黑体 文楷');
-    final chat = matches('对话 消息 紧凑排版 代码自动换行 显示程序返回的推理内容 思考 回车键发送 插话');
+    final chat = matches(
+      '对话 消息 紧凑排版 代码自动换行 显示程序返回的推理内容 思考 回车键发送 插话 触感反馈 震动 减弱动画 动效 haptics motion',
+    );
     final notices = matches('后台任务提醒 通知 审批 提问 完成 异常 系统通知设置');
-    final about = matches('关于 字体许可 开源 版本 PCL Codeo Phanthy Pocket');
+    final about = matches(
+      '关于 字体许可 开源 版本 更新 在线更新 检查更新 升级 新版本 update PCL Codeo Phanthy Pocket',
+    );
     final service =
         p.engine != null && matches('停止工作区 打开官方网页界面 网页设置 提供商 服务器 快捷键');
     return Scaffold(
@@ -277,6 +283,7 @@ class _SettingsState extends State<Settings> {
       body: SafeArea(
         top: false,
         child: ListView(
+          scrollCacheExtent: const ScrollCacheExtent.pixels(600),
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 26),
           children: [
             if (!workspace &&
@@ -330,17 +337,17 @@ class _SettingsState extends State<Settings> {
             if (appearances)
               Surface(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        '外观',
+                        '外观与配色',
                         style: Theme.of(c).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 10),
                       SegmentedButton<String>(
                         showSelectedIcon: false,
                         style: ButtonStyle(
@@ -348,7 +355,7 @@ class _SettingsState extends State<Settings> {
                           padding: WidgetStateProperty.all(
                             const EdgeInsets.symmetric(
                               horizontal: 5,
-                              vertical: 12,
+                              vertical: 11,
                             ),
                           ),
                         ),
@@ -382,33 +389,194 @@ class _SettingsState extends State<Settings> {
                           ),
                         ],
                         selected: {p.theme},
-                        onSelectionChanged: (s) => p.change('theme', s.first),
+                        onSelectionChanged: (s) {
+                          pocketHaptic(p.haptics);
+                          p.change('theme', s.first);
+                        },
                       ),
-                      const SizedBox(height: 18),
-                      const Text(
-                        '今天想写点什么？',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
+                      const SizedBox(height: 10),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          spacing: 8,
+                          children: [
+                            for (final pal in PocketPalette.values)
+                              Builder(
+                                builder: (ctx) {
+                                  final dark =
+                                      Theme.of(ctx).brightness ==
+                                      Brightness.dark;
+                                  final active =
+                                      PocketPalette.fromName(p.palette) == pal;
+                                  final sw = dark
+                                      ? pal.swatchDark
+                                      : pal.swatchLight;
+                                  final t = tokensOf(ctx);
+                                  return Material(
+                                    key: ValueKey('palette-${pal.id}'),
+                                    color: active
+                                        ? t.primarySoft
+                                        : t.surfaceElevated,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                      side: BorderSide(
+                                        color: active
+                                            ? t.primary
+                                            : t.hairline,
+                                        width: active ? 1.5 : 0.9,
+                                      ),
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: InkWell(
+                                      onTap: () {
+                                        pocketHaptic(p.haptics);
+                                        p.change('palette', pal.id);
+                                      },
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 7,
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                DecoratedBox(
+                                                  decoration: BoxDecoration(
+                                                    color: sw,
+                                                    shape: BoxShape.circle,
+                                                    border: Border.all(
+                                                      color: t.surface,
+                                                      width: 1.5,
+                                                    ),
+                                                  ),
+                                                  child: const SizedBox(
+                                                    width: 16,
+                                                    height: 16,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Text(
+                                                  pal.label,
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: active
+                                                        ? FontWeight.w700
+                                                        : FontWeight.w600,
+                                                    color: active
+                                                        ? t.onPrimarySoft
+                                                        : t.ink,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 3),
+                                            Text(
+                                              pal.tagline,
+                                              style: TextStyle(
+                                                fontSize: 10.5,
+                                                color: t.inkMuted,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 10),
-                      Container(
-                        padding: const EdgeInsets.all(13),
-                        decoration: BoxDecoration(
-                          color: cs.panel,
-                          borderRadius: BorderRadius.circular(13),
-                        ),
-                        child: Text(
-                          r'$ pcl status' + '\n' + 'Phanthy Pocket  ${p.version}',
-                          style: TextStyle(
-                            fontFamily: p.mono,
-                            fontSize: p.codeSize,
-                            color: cs.primary,
-                            height: 1.5,
-                          ),
-                          textScaler: PocketTextScaler.code(c),
-                        ),
+                      Builder(
+                        builder: (ctx) {
+                          final t = tokensOf(ctx);
+                          return Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: t.paper,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: t.hairline),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: t.userBubble,
+                                      border: Border.all(
+                                        color: t.userBubbleBorder,
+                                      ),
+                                      borderRadius: const BorderRadius.only(
+                                        topLeft: Radius.circular(14),
+                                        topRight: Radius.circular(14),
+                                        bottomLeft: Radius.circular(14),
+                                        bottomRight: Radius.circular(4),
+                                      ),
+                                    ),
+                                    child: const Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 11,
+                                        vertical: 6,
+                                      ),
+                                      child: Text(
+                                        '今天想写点什么？',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    StatusDot(color: t.statusOk, size: 6.5),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      'tawcroot 已就绪',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: t.inkMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 11,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: t.codeBg,
+                                    borderRadius: BorderRadius.circular(11),
+                                    border: Border.all(color: t.codeBorder),
+                                  ),
+                                  child: Text(
+                                    r'$ pcl status' +
+                                        '\n' +
+                                        'Phanthy Pocket  ${p.version}',
+                                    style: TextStyle(
+                                      fontFamily: p.mono,
+                                      fontSize: p.codeSize,
+                                      color: t.primary,
+                                      height: 1.45,
+                                    ),
+                                    textScaler: PocketTextScaler.code(ctx),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ),
@@ -436,12 +604,14 @@ class _SettingsState extends State<Settings> {
               ]),
             ],
             if (chat) ...[
-              section(c, '对话'),
+              section(c, '对话与交互'),
               group([
                 toggle('compact', '紧凑排版', Icons.density_small),
                 toggle('codeWrap', '代码自动换行', Icons.wrap_text, true),
                 toggle('showReasoning', '显示程序返回的推理内容', Icons.unfold_more),
                 toggle('enter', '回车键发送', Icons.keyboard_return_rounded),
+                toggle('haptics', '触感反馈', Icons.vibration_rounded, true),
+                toggle('reduceMotion', '减弱动画', Icons.motion_photos_off_outlined),
               ]),
             ],
             if (notices) ...[section(c, '通知'), _NoticeOptions(p)],
@@ -468,6 +638,60 @@ class _SettingsState extends State<Settings> {
             if (about) ...[
               section(c, '关于'),
               group([
+                ListenableBuilder(
+                  listenable: p.updater,
+                  builder: (ctx, _) {
+                    final t = tokensOf(ctx);
+                    final snap = p.updater.snapshot;
+                    final badgeLabel = switch (snap.state) {
+                      'ready' => '已下载',
+                      'available' => '新版本',
+                      'downloading' => '下载中',
+                      'upToDate' => '最新',
+                      _ => null,
+                    };
+                    final badgeColor = snap.state == 'ready'
+                        ? t.statusOk
+                        : snap.hasActionableUpdate
+                        ? t.primary
+                        : t.inkMuted;
+                    return ListTile(
+                      key: const ValueKey('check-update-tile'),
+                      leading: Icon(
+                        Icons.system_update_rounded,
+                        color: colors(ctx).primary,
+                      ),
+                      title: const Text(
+                        '检查更新',
+                        style: TextStyle(fontWeight: FontWeight.w500),
+                      ),
+                      subtitle: Text(
+                        snap.hasUpdate && snap.tag.isNotEmpty
+                            ? '当前 v${snap.currentVersion} · 可升级至 ${snap.tag}'
+                            : '当前 v${snap.currentVersion} · GitHub Releases',
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (badgeLabel != null) ...[
+                            PillBadge(
+                              label: badgeLabel,
+                              color: badgeColor,
+                              background: badgeColor.withValues(alpha: 0.12),
+                              borderColor: badgeColor.withValues(alpha: 0.3),
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          const Icon(Icons.chevron_right_rounded, size: 20),
+                        ],
+                      ),
+                      onTap: () {
+                        pocketHaptic(p.haptics);
+                        showUpdateSheet(ctx, p);
+                      },
+                    );
+                  },
+                ),
                 item(
                   c,
                   Icons.info_outline,
@@ -483,7 +707,8 @@ class _SettingsState extends State<Settings> {
                       ),
                     ],
                   ),
-                  detail: '${p.version}  ·  PCL 0.4.4  ·  Codeo 0.2.21',
+                  detail:
+                      '${p.version}  ·  tawcroot  ·  PCL 0.4.4  ·  Codeo 0.2.21',
                 ),
                 item(
                   c,
@@ -633,50 +858,91 @@ class _Account extends State<Account> with WidgetsBindingObserver {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-            Container(
-              decoration: BoxDecoration(
-                color: cs.panel,
-                borderRadius: BorderRadius.circular(22),
-              ),
-              padding: const EdgeInsets.all(22),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Image.asset('brand.png', width: 34, height: 34),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'Phanthy',
-                          style: TextStyle(
-                            fontSize: 20,
-                            color: cs.onSurface,
-                            fontWeight: FontWeight.bold,
+            HairlineCard(
+              color: tokensOf(c).panel,
+              radius: 22,
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: cs.surface.withValues(alpha: 0.78),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: tokensOf(c).hairline),
+                          ),
+                          child: Center(
+                            child: Image.asset(
+                              'brand.png',
+                              width: 28,
+                              height: 28,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    p.shared
-                        ? '由共享环境管理'
-                        : logged
-                        ? '本地已登录'
-                        : state,
-                    style: TextStyle(
-                      fontSize: 23,
-                      color: cs.primary,
-                      fontWeight: FontWeight.w600,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Phanthy',
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  color: cs.onSurface,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              PillBadge(
+                                label: p.shared ? '共享环境' : '独立环境 · tawcroot',
+                                color: cs.primary,
+                                background: cs.surface.withValues(alpha: 0.8),
+                                borderColor: tokensOf(c).hairline,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    p.shared ? '使用宿主终端中的 PCL 账号' : '独立环境  ·  官方 PCL',
-                    style: TextStyle(color: cs.panelDetail),
-                  ),
-                ],
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        StatusDot(
+                          color: p.shared
+                              ? tokensOf(c).inkMuted
+                              : logged
+                              ? tokensOf(c).statusOk
+                              : tokensOf(c).statusWarn,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            p.shared
+                                ? '由共享环境管理'
+                                : logged
+                                ? '本地已登录'
+                                : state,
+                            style: TextStyle(
+                              fontSize: 22,
+                              color: cs.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      p.shared ? '使用宿主终端中的 PCL 账号' : '官方 PCL 管理登录态与模型访问',
+                      style: TextStyle(color: tokensOf(c).panelDetail),
+                    ),
+                  ],
+                ),
               ),
             ),
             if (pending) const LinearProgressIndicator(),

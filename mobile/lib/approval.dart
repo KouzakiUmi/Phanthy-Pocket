@@ -37,6 +37,7 @@ class _ApprovalMode {
 extension _ApprovalControls on _Chat {
   Future<void> configureApproval() async {
     if (configuring || webOpen || stopping) return;
+    pocketHaptic(widget.p.haptics);
     if (approvals.enabled) {
       changeApproval(false);
       note(context, '已切换为手动审批');
@@ -109,7 +110,7 @@ extension _ApprovalControls on _Chat {
   }
 
   Widget approvalButton(BuildContext c) {
-    final active = approvals.enabled, cs = colors(c);
+    final active = approvals.enabled, t = tokensOf(c);
     final compact =
         MediaQuery.sizeOf(c).width < 350 ||
         MediaQuery.textScalerOf(c).scale(13) > 16;
@@ -118,20 +119,26 @@ extension _ApprovalControls on _Chat {
       child: TextButton.icon(
         key: const ValueKey('approval-mode'),
         style: TextButton.styleFrom(
-          backgroundColor: active ? cs.primaryContainer : null,
-          foregroundColor: active ? cs.onPrimaryContainer : cs.primary,
-          padding: const EdgeInsets.symmetric(horizontal: 9),
-          minimumSize: const Size(48, 40),
+          backgroundColor: active ? t.primarySoft : t.surfaceElevated,
+          foregroundColor: active ? t.onPrimarySoft : t.primary,
+          side: BorderSide(
+            color: active ? t.primary.withValues(alpha: 0.45) : t.hairline,
+            width: 0.9,
+          ),
+          shape: const StadiumBorder(),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          minimumSize: const Size(44, 30),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
         onPressed: stopping || webOpen ? null : configureApproval,
         icon: Icon(
           active ? Icons.bolt_rounded : Icons.shield_outlined,
-          size: 18,
+          size: 15,
         ),
         label: Text(
           compact ? (active ? '自动' : '手动') : (active ? '自动审批' : '手动审批'),
           maxLines: 1,
-          style: const TextStyle(fontSize: 13),
+          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
         ),
       ),
     );

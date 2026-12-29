@@ -30,7 +30,7 @@ python -B runtime/verify_runtime.py
 python -B ci/share.py
 ```
 
-基础系统和 PRoot 原生库取自 [DSH Go v1.8.2](https://github.com/ccch1mneyyy/dsh-Go/releases/tag/v1.8.2)。准备脚本校验原包和内部镜像，移除 DSH 的应用层及原有 Node，加入 Node.js 官方 Linux ARM64 24.24.0 与 Ubuntu libatomic。PCL 和 Codeo 由 npm 锁文件校验。共享安装使用 build 目录生成的脚本。
+基础系统取自 [DSH Go v1.8.2](https://github.com/ccch1mneyyy/dsh-Go/releases/tag/v1.8.2)，单进程运行层 `libtawcroot.so` 由 `runtime/tawcroot/build.py` 使用 NDK `28.2.13676358` 从固定的 [wmww/tawc](https://github.com/wmww/tawc) 提交构建。准备脚本校验原包和内部镜像，移除 DSH 的应用层及原有 Node，加入 Node.js 官方 Linux ARM64 24.24.0 与 Ubuntu libatomic。PCL 和 Codeo 由 npm 锁文件校验。共享安装使用 build 目录生成的脚本。
 
 ### 从已发布的 APK 离线恢复
 

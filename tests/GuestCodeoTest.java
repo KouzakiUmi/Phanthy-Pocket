@@ -36,6 +36,74 @@ public class GuestCodeoTest {
         check(!published.base.equals(personal.base));
         verifyUpgrade(old,personal,published);
         verifyUpgrade(old,published,published);
+        verifyTawcroot();
+    }
+
+    static void verifyTawcroot() throws Exception {
+        Path staging = Files.createTempDirectory("pocket-tawcroot-test");
+        try {
+            Path devView = staging.resolve("dev-view");
+            TawcrootSupport.writeDevView(devView.toFile());
+            check(Files.readSymbolicLink(devView.resolve("random")).equals(Paths.get("/dev/urandom")));
+            check(Files.readSymbolicLink(devView.resolve("fd")).equals(Paths.get("/proc/self/fd")));
+            check(Files.readSymbolicLink(devView.resolve("stdin")).equals(Paths.get("/proc/self/fd/0")));
+            check(Files.readSymbolicLink(devView.resolve("stdout")).equals(Paths.get("/proc/self/fd/1")));
+            check(Files.readSymbolicLink(devView.resolve("stderr")).equals(Paths.get("/proc/self/fd/2")));
+            // Idempotent rewrite
+            TawcrootSupport.writeDevView(devView.toFile());
+
+            List<String> args = TawcrootSupport.buildArgs(
+                    "/data/app/lib", "/data/rt/rootfs", devView.toString(), "/data/rt/home",
+                    true, "/usr/bin", "UTC", "/opt/node/bin/node", "-v");
+            check(args.get(0).equals("/data/app/lib/libtawcroot.so"));
+            check(args.contains("-s") && args.contains("-r") && args.contains("--"));
+            check(args.contains(devView.toString() + ":/dev"));
+            check(args.contains("/data/rt/rootfs/var/lib/pcl/shm:/dev/shm"));
+            check(args.contains("/data/rt/home:/root"));
+            check(args.contains("/apex:/apex"));
+            check(args.stream().noneMatch(s -> s.contains("libproot") || s.contains("PROOT_")));
+            check(args.get(args.size() - 2).equals("/opt/node/bin/node"));
+            check(args.get(args.size() - 1).equals("-v"));
+
+            // Verify atomic migration of two-hop and one-hop legacy PRoot .l2s links
+            Path rootfs = staging.resolve("rootfs");
+            Path home = staging.resolve("home");
+            Path l2s = home.resolve(".l2s");
+            Files.createDirectories(rootfs.resolve("opt"));
+            Files.createDirectories(home.resolve("workspace"));
+            Files.createDirectories(l2s);
+            Path realFile = l2s.resolve(".l2s.data0001.0002");
+            Files.writeString(realFile, "hardlink-payload");
+            Path hop = l2s.resolve(".l2s.data0001");
+            Files.createSymbolicLink(hop, realFile);
+            Path guestLinkA = rootfs.resolve("opt/a.txt");
+            Path guestLinkB = home.resolve("workspace/b.txt");
+            Path unrelated = rootfs.resolve("opt/other.txt");
+            Files.writeString(unrelated, "ordinary");
+            Path normalSym = rootfs.resolve("opt/sym.txt");
+            Files.createSymbolicLink(normalSym, Paths.get("other.txt"));
+            Files.createSymbolicLink(guestLinkA, hop);
+            Files.createSymbolicLink(guestLinkB, realFile);
+
+            int migrated = TawcrootSupport.migrateProotLinks(rootfs.toFile(), home.toFile());
+            check(migrated == 2);
+            check(Files.isRegularFile(guestLinkA, LinkOption.NOFOLLOW_LINKS));
+            check(Files.isRegularFile(guestLinkB, LinkOption.NOFOLLOW_LINKS));
+            check(Files.readString(guestLinkA).equals("hardlink-payload"));
+            check(Files.readString(guestLinkB).equals("hardlink-payload"));
+            check(Files.isSymbolicLink(normalSym));
+            check(!Files.exists(l2s));
+            check(TawcrootSupport.migrateProotLinks(rootfs.toFile(), home.toFile()) == 0);
+            System.out.println("PASS tawcroot dev-view, args, and legacy .l2s migration");
+        } finally {
+            try (var files = Files.walk(staging)) {
+                for (Path path : files.sorted(Comparator.reverseOrder()).toList()) {
+                    if (!path.toAbsolutePath().normalize().startsWith(staging.toAbsolutePath().normalize()))
+                        throw new IOException();
+                    Files.delete(path);
+                }
+            }
+        }
     }
 
     static void verifyUpgrade(Guest.Image before,Guest.Image after,Guest.Image published)throws Exception {

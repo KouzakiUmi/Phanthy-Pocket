@@ -5,6 +5,7 @@ import android.content.res.AssetManager;
 import android.net.ConnectivityManager;
 import android.net.LinkProperties;
 import android.net.Network;
+import android.os.Build;
 import android.system.Os;
 import java.io.*;
 import java.net.InetAddress;
@@ -33,6 +34,7 @@ public final class Guest {
 
     private static File runtime(Context c) { return new File(c.getFilesDir(), "runtime"); }
     private static File root(Context c) { return new File(runtime(c), "rootfs"); }
+    private static File devView(Context c) { return new File(runtime(c), "dev-view"); }
     private static File home(Context c) { return new File(runtime(c), "home"); }
     public static File workspace(Context c) { return new File(home(c), "workspace"); }
 
@@ -227,14 +229,17 @@ public final class Guest {
 
     public static synchronized void install(Context c, Consumer<String> progress) throws Exception {
         if (progress == null) progress = ignored -> {};
+        if (Build.VERSION.SDK_INT < TawcrootSupport.MIN_API) {
+            throw new EnvironmentIssue("tawcroot 需要 Android 10 及以上系统。");
+        }
         File nativeDir = new File(c.getApplicationInfo().nativeLibraryDir);
-        for (String lib : new String[]{"libproot.so", "libproot-loader.so", "libandroid-shmem.so", "libtalloc.so"}) {
-            if (!new File(nativeDir, lib).isFile()) throw new IOException("未找到 ARM64 运行库 " + lib);
+        if (!new File(nativeDir, TawcrootSupport.LIBRARY).isFile()) {
+            throw new IOException("未找到 ARM64 运行库 " + TawcrootSupport.LIBRARY);
         }
         dir(runtime(c));
         dir(home(c));
         dir(workspace(c));
-        dir(new File(home(c), ".l2s"));
+        TawcrootSupport.writeDevView(devView(c));
         File live = root(c), next = new File(runtime(c), "installing"), old = new File(runtime(c), "previous");
         if (!live.exists() && old.isDirectory()) Os.rename(old.getPath(), live.getPath());
         discard(next);
@@ -270,6 +275,10 @@ public final class Guest {
                 throw failure;
             }
             discard(old);
+        }
+        if (new File(home(c), ".l2s").isDirectory() && live.isDirectory()) {
+            progress.accept("正在迁移旧版链接以启用 tawcroot…");
+            TawcrootSupport.migrateProotLinks(live, home(c));
         }
         refreshDns(c);
     }
@@ -311,33 +320,25 @@ public final class Guest {
             throw new IllegalStateException("无法读取已安装的运行资源", error);
         }
         if (!ready(c, image)) throw new IllegalStateException("请先完成运行环境安装");
-        File temp = new File(c.getCacheDir(), "proot-tmp");
+        File temp = new File(c.getCacheDir(), "tawcroot-tmp");
+        String fs, devViewPath, homePath;
+        File workDir;
         try {
             dir(temp);
             refreshDns(c);
+            TawcrootSupport.writeDevView(devView(c));
+            fs = root(c).getCanonicalPath();
+            devViewPath = devView(c).getCanonicalPath();
+            homePath = home(c).getCanonicalPath();
+            workDir = workspace(c).getCanonicalFile();
         } catch (Exception e) {
             throw new IllegalStateException("无法准备本地网络或临时目录", e);
         }
         String lib = c.getApplicationInfo().nativeLibraryDir;
-        String fs = root(c).getAbsolutePath();
-        List<String> args = new ArrayList<>(Arrays.asList(
-                lib + "/libproot.so", "--kill-on-exit", "--link2symlink", "--sysvipc", "-L", "-0",
-                "--rootfs=" + fs, "--cwd=/root/workspace",
-                "-b", "/dev", "-b", "/dev/urandom:/dev/random", "-b", "/proc",
-                "-b", "/proc/self/fd:/dev/fd", "-b", "/proc/self/fd/0:/dev/stdin",
-                "-b", "/proc/self/fd/1:/dev/stdout", "-b", "/proc/self/fd/2:/dev/stderr",
-                "-b", "/sys", "-b", fs + "/var/lib/pcl/empty:/sys/fs/selinux",
-                "-b", fs + "/var/lib/pcl/shm:/dev/shm", "-b", "/system",
-                "-b", home(c).getAbsolutePath() + ":/root"));
-        if (new File("/apex").isDirectory()) Collections.addAll(args, "-b", "/apex");
-        Collections.addAll(args, "/usr/bin/env", "-i",
-                "HOME=/root", "USER=root", "LOGNAME=root", "SHELL=/bin/bash", "PATH=" + image.path(),
-                "TERM=xterm-256color", "LANG=C.UTF-8", "TMPDIR=/tmp", "TZ=" + TimeZone.getDefault().getID(),
-                "XDG_DATA_DIRS=/usr/local/share:/usr/share:/system",
-                "SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt", "UV_USE_IO_URING=0",
-                "NODE_OPTIONS=--dns-result-order=ipv4first");
-        Collections.addAll(args, argv);
-        ProcessBuilder pb = new ProcessBuilder(args).directory(c.getFilesDir());
+        List<String> args = TawcrootSupport.buildArgs(
+                lib, fs, devViewPath, homePath, new File("/apex").isDirectory(),
+                image.path(), TimeZone.getDefault().getID(), argv);
+        ProcessBuilder pb = new ProcessBuilder(args).directory(workDir);
         Map<String, String> env = pb.environment();
         env.clear();
         env.put("PATH", "/system/bin:/system/xbin");
@@ -345,10 +346,6 @@ public final class Guest {
         env.put("ANDROID_DATA", "/data");
         env.put("HOME", c.getFilesDir().getAbsolutePath());
         env.put("TMPDIR", temp.getAbsolutePath());
-        env.put("PROOT_TMP_DIR", temp.getAbsolutePath());
-        env.put("PROOT_LOADER", lib + "/libproot-loader.so");
-        env.put("PROOT_L2S_DIR", new File(home(c), ".l2s").getAbsolutePath());
-        env.put("LD_LIBRARY_PATH", lib);
         return pb;
     }
 }

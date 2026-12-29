@@ -21,7 +21,7 @@ final class LaunchReport {
         Matcher check=CHECK.matcher(line);
         if(check.matches()){
             if(versions.length()!=0) versions.append(" · ");
-            versions.append("uid".equals(check.group(1)) ? "PRoot 模拟 UID" : check.group(1)).append(' ').append(check.group(2)); return;
+            versions.append("uid".equals(check.group(1)) ? "tawcroot 模拟 UID" : check.group(1)).append(' ').append(check.group(2)); return;
         }
         if(line.contains("正在获取模型列表")||line.contains("正在刷新模型列表")){
             catalog=true;stage="PCL 模型目录";

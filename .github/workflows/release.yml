@@ -72,6 +72,8 @@ jobs:
           flutter pub get --enforce-lockfile
       - name: Assemble Flutter app and verified ARM64 runtime
         shell: bash
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
         run: |
           python3 -B runtime/public_runtime.py & runtime=$!
           python3 -B packages/build.py & pcl=$!
@@ -84,6 +86,10 @@ jobs:
       - name: Verify guest, launcher and UI
         run: |
           python3 -B runtime/verify_runtime.py
+          tmp_update_test="$(mktemp -d)"
+          trap 'rm -rf "$tmp_update_test"' EXIT
+          javac -encoding UTF-8 --release 17 -d "$tmp_update_test" app/UpdateCheck.java tests/UpdateCheckTest.java
+          java -cp "$tmp_update_test" io.github.kouzakiumi.pcldesk.UpdateCheckTest
           node --test tests/*.test.cjs
           python3 -B ci/share.py
           bash -n build/pcl-share.sh
